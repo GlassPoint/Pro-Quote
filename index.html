@@ -1201,7 +1201,13 @@ border-bottom:none !important;
 }
 
 
-</style>  </head>  <body>  <div class="container">  <div class="card header">  <div>  
+</style><link rel="manifest" href="manifest.json">
+<link rel="icon" href="IMG-20261227-WA2203.jpg">
+<link rel="apple-touch-icon" href="IMG-20261227-WA2203.jpg">
+<meta name="theme-color" content="#061426">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pro Quote"></head>  <body>  <div class="container">  <div class="card header">  <div>  
 <h1>JAVA GLASS LTD</h1>  
 <small>Glass Order & Proforma Invoice System</small>  
 </div>  <div class="header-actions">  <button  
@@ -8944,8 +8950,8 @@ setInterval(function(){
 
 <script>
 (function(){
-  var PIN_TIME = 1 * 60 * 1000;
-var LOGOUT_TIME = 30 * 60 * 1000;
+  var PIN_TIME = 5 * 60 * 1000;
+var LOGOUT_TIME = 10 * 60 * 1000;
   var pinTimer = null, logoutTimer = null, locked = false;
 
   function lock(){
@@ -8971,8 +8977,9 @@ var LOGOUT_TIME = 30 * 60 * 1000;
   }
 
   function resetTimers(){
-    if(!firebase.auth().currentUser) return;
-    clearTimeout(pinTimer); clearTimeout(logoutTimer);
+  if(locked) return;
+  if(!firebase.auth().currentUser) return;
+  clearTimeout(pinTimer); clearTimeout(logoutTimer);
     if(!locked) pinTimer = setTimeout(lock, PIN_TIME);
     logoutTimer = setTimeout(doLogout, LOGOUT_TIME);
   }
@@ -10143,5 +10150,281 @@ window.renderInvoice=function(data){
   setTimeout(function(){restore(state);},1600);
 };
 })();
-</script></body>  
+</script><script>
+/* ===== FIX 21: UTULIVU, MISHALE, ZOOM - HAIGUSI MAHESABU ===== */
+(function(){
+
+/* 1. KUMARK: maandishi yasichaguliwe kwa kugusa tu.
+      Ndani ya box za kuandika na invoice bado unaweza kumark. */
+var st=document.createElement('style');
+st.textContent=
+ 'body{-webkit-user-select:none;user-select:none}'+
+ 'input,textarea,select,[contenteditable="true"]'+
+ '{-webkit-user-select:text;user-select:text}'+
+ /* 5. Vitufe vya currency visitikisike */
+ '#btnToUSD,#btnToTZS{opacity:1!important;transition:none!important}'+
+ 'body[data-cur="USD"] #btnToUSD{outline:3px solid #16a34a!important}'+
+ 'body[data-cur="TZS"] #btnToTZS{outline:3px solid #16a34a!important}'+
+ '#currencyBox{visibility:hidden}'+
+ '#currencyBox.jg-ready{visibility:visible}'+
+ '#jgZoom{position:fixed;right:10px;bottom:10px;z-index:99998;'+
+ 'display:flex;gap:4px;align-items:center;background:#0b2942;'+
+ 'border:1px solid #5c63ff;border-radius:24px;padding:4px}'+
+ '#jgZoom button{width:34px;height:34px;border-radius:50%;'+
+ 'font-size:17px;padding:0}'+
+ '#jgZoom span{color:#fff;font-size:11px;font-weight:900;min-width:38px;text-align:center}'+
+ '@media print{#jgZoom{display:none!important}.container{zoom:1!important}}';
+document.head.appendChild(st);
+
+/* 5. Currency ionekane baada ya kutulia, siyo ikishake */
+function paintCur(){
+  document.body.dataset.cur=
+    localStorage.getItem('JG_CURRENCY')||'TZS';
+}
+paintCur();
+document.addEventListener('click',function(e){
+  if(e.target.id==='btnToUSD'||e.target.id==='btnToTZS')
+    setTimeout(paintCur,120);
+},true);
+setTimeout(function(){
+  var box=document.getElementById('currencyBox');
+  if(box)box.classList.add('jg-ready');
+  paintCur();
+},1100);
+
+/* 2. Futa row zote: ifanye kazi ukibonyeza kitufe chenyewe tu,
+      siyo ukigusa eneo lenye hayo maneno */
+window.addEventListener('click',function(e){
+  var txt=(e.target.textContent||'').toLowerCase();
+  if(txt.indexOf('delete all row')===-1)return;
+  var btn=e.target.closest?e.target.closest('button'):null;
+  var exact=btn&&
+    btn.textContent.trim().toLowerCase()==='delete all row';
+  if(!exact){
+    e.preventDefault();
+    e.stopPropagation();
+  }
+},true);
+
+/* 3. MISHALE: Right kulia, Left kushoto, Up juu, Down chini */
+function rowOf(el){
+  return el.closest?
+    el.closest('.glass-row,.accessory-row,.extra-row,'+
+               '#dbEditGlassBody tr,#dbEditAccessoriesBody tr')
+    :null;
+}
+function fieldsIn(row){
+  return [].slice.call(
+    row.querySelectorAll('input,select,textarea')
+  ).filter(function(el){
+    return !el.disabled && el.offsetParent!==null;
+  });
+}
+function go(el){
+  if(!el)return;
+  el.focus();
+  if(el.tagName==='INPUT'&&el.type!=='number'){
+    try{
+      var n=(el.value||'').length;
+      el.setSelectionRange(n,n);
+    }catch(err){}
+  }
+}
+window.addEventListener('keydown',function(e){
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
+     .indexOf(e.key)===-1)return;
+  var el=e.target;
+  if(!el||!el.matches||
+     !el.matches('input,select,textarea'))return;
+  var row=rowOf(el);
+  if(!row)return;
+
+  /* Ndani ya maandishi, Left/Right isogeze herufi kwanza.
+     Ikifika mwisho au mwanzo, ndiyo ihame box. */
+  if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&
+     el.tagName==='INPUT'&&el.type!=='number'&&
+     el.selectionStart!==null){
+    var len=(el.value||'').length;
+    var all=el.selectionStart===0&&el.selectionEnd===len&&len>0;
+    if(!all){
+      if(e.key==='ArrowLeft'&&el.selectionStart>0)return;
+      if(e.key==='ArrowRight'&&el.selectionEnd<len)return;
+    }
+  }
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+
+  var fields=fieldsIn(row);
+  var i=fields.indexOf(el);
+  if(i===-1)return;
+
+  if(e.key==='ArrowRight'){go(fields[i+1]);return;}
+  if(e.key==='ArrowLeft'){go(fields[i-1]);return;}
+
+  var rows=[].slice.call(row.parentNode.children)
+    .filter(function(r){return fieldsIn(r).length;});
+  var r=rows.indexOf(row);
+  var target=rows[r+(e.key==='ArrowDown'?1:-1)];
+  if(target)go(fieldsIn(target)[i]);
+},true);
+
+/* 4. ZOOM: punguza au kuza mfumo, inakumbukwa */
+var zoom=parseFloat(localStorage.getItem('JG_ZOOM'))||0.9;
+var bar=document.createElement('div');
+bar.id='jgZoom';
+bar.innerHTML='<button type="button" id="jgZoomOut">−</button>'+
+              '<span id="jgZoomVal"></span>'+
+              '<button type="button" id="jgZoomIn">+</button>';
+document.body.appendChild(bar);
+function applyZoom(){
+  zoom=Math.min(1.2,Math.max(0.6,Math.round(zoom*100)/100));
+  var c=document.querySelector('.container');
+  if(c)c.style.zoom=zoom;
+  document.getElementById('jgZoomVal').textContent=
+    Math.round(zoom*100)+'%';
+  localStorage.setItem('JG_ZOOM',zoom);
+}
+document.getElementById('jgZoomOut').onclick=function(){
+  zoom-=0.05;applyZoom();
+};
+document.getElementById('jgZoomIn').onclick=function(){
+  zoom+=0.05;applyZoom();
+};
+applyZoom();
+
+})();
+</script><script>
+/* ===== FIX 22: OFFLINE MODE ISIJITOKEZE BAADA YA LOGOUT ===== */
+setInterval(function(){
+  var loggedIn = window.firebase &&
+                 firebase.auth().currentUser;
+  var pin = document.getElementById('pinLock');
+  var pinVisible = pin && pin.style.display === 'block';
+  if(loggedIn && !pinVisible) return;
+  document.querySelectorAll('div').forEach(function(d){
+    if(d.children.length === 0 &&
+       d.textContent.indexOf('OFFLINE MODE') !== -1){
+      d.remove();
+    }
+  });
+}, 500);
+</script><script>
+/* ===== FIX 23: KIBOKSI KIBONYEZEKE CHENYEWE TU,
+   CURRENCY ILIYOPO IONEKANE IMEganda ===== */
+(function(){
+var st=document.createElement('style');
+st.textContent=
+
+ /* Overwrite existing: mstari mfupi, siyo upana wote */
+ 'label:has(> #overwriteRemark){'+
+   'display:inline-flex!important;'+
+   'align-items:center;gap:7px;'+
+   'width:auto!important;'+
+   'padding:4px 2px;cursor:default}'+
+ '#overwriteRemark{'+
+   'width:19px!important;height:19px!important;'+
+   'flex:none;margin:0;cursor:pointer}'+
+
+ /* Glass Only na Accessory Only vivyo hivyo */
+ '#glassOnlyMode,#accessoryOnlyMode{'+
+   'width:20px!important;height:20px!important;flex:none}'+
+
+ /* Currency iliyopo: imeganda, imefifia, ina tiki,
+    haibonyezeki. Nyingine inang'aa, ndiyo ya kubonyeza. */
+ 'body[data-cur="USD"] #btnToUSD,'+
+ 'body[data-cur="TZS"] #btnToTZS{'+
+   'opacity:.42!important;'+
+   'filter:grayscale(.55);'+
+   'outline:3px solid #16a34a!important;'+
+   'pointer-events:none;cursor:default}'+
+ 'body[data-cur="USD"] #btnToUSD::before,'+
+ 'body[data-cur="TZS"] #btnToTZS::before{'+
+   'content:"\\2713  INATUMIKA: "}'+
+ 'body[data-cur="USD"] #btnToTZS,'+
+ 'body[data-cur="TZS"] #btnToUSD{'+
+   'opacity:1!important;filter:none;'+
+   'outline:none!important;cursor:pointer}';
+document.head.appendChild(st);
+
+/* Hakikisha body inajua currency iliyopo */
+function paint(){
+  document.body.dataset.cur=
+    localStorage.getItem('JG_CURRENCY')||'TZS';
+}
+paint();
+document.addEventListener('click',function(e){
+  if(e.target.id==='btnToUSD'||e.target.id==='btnToTZS')
+    setTimeout(paint,150);
+},true);
+setInterval(paint,1000);
+})();
+</script><script>
+/* ===== FIX 24: GRAND TOTAL YA GLASS PEKE YAKE,
+   TOTAL PAYABLE NDIYO JUMla YA VYOTE ===== */
+(function(){
+function n(v){
+  return parseFloat(String(v||'').replace(/[^0-9.\-]/g,''))||0;
+}
+function fmt(v){
+  return v.toLocaleString('en-US',{
+    minimumFractionDigits:2,
+    maximumFractionDigits:2
+  });
+}
+var _render=window.renderInvoice;
+window.renderInvoice=function(data){
+  _render(data);
+  var d=data||{};
+  /* Subiri FIX za zamani zimalize, ndiyo tuandike sahihi */
+  setTimeout(function(){
+    var cur=(d.currency==='USD')?'$ ':'';
+    var glassGrand=n(d.subtotal)+n(d.vat)-n(d.discount);
+    var accSub=n(d.accessorySubtotal);
+    var accDisc=n(d.accessoryDiscount);
+    var total;
+    if(d.accessoryOnly){
+      total=accSub+n(d.accessoryVAT||d.vat)-accDisc;
+    }else if(d.glassOnly){
+      total=glassGrand;
+    }else{
+      total=glassGrand+accSub-accDisc;
+    }
+
+    var rows=[];
+    document.querySelectorAll('#invoiceGlassRows tr')
+    .forEach(function(r){
+      var txt=(r.textContent||'').toUpperCase();
+      if(txt.indexOf('GRAND TOTAL')!==-1||
+         txt.indexOf('TOTAL PAYABLE')!==-1){
+        rows.push(r);
+      }
+    });
+    if(!rows.length)return;
+
+    function setAmount(row,value){
+      var cs=row.querySelectorAll('td');
+      if(cs.length>=2){
+        cs[cs.length-2].textContent=cur+fmt(value);
+      }
+    }
+
+    if(rows.length>=2&&!d.accessoryOnly){
+      /* Wa kwanza: glass tu. Wa mwisho: jumla yote. */
+      setAmount(rows[0],glassGrand);
+      setAmount(rows[rows.length-1],total);
+    }else{
+      setAmount(rows[rows.length-1],total);
+    }
+  },1900);
+};
+})();
+</script><script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js');
+  });
+}
+</script>
+</body>
 </html>

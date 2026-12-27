@@ -10425,6 +10425,239 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js');
   });
 }
-</script>
-</body>
+</script><script>
+/* ===== FIX 25: ORDER IKUMBUKE CURRENCY NA DISCOUNT YAKE ===== */
+(function(){
+
+function priceEls(){
+  var list=[];
+  document.querySelectorAll('.glass-row .unitPrice')
+    .forEach(function(el){list.push(el);});
+  document.querySelectorAll('.extra-row .extraPrice')
+    .forEach(function(el){list.push(el);});
+  document.querySelectorAll('.accessory-row .accessoryPrice')
+    .forEach(function(el){list.push(el);});
+  return list;
+}
+function setCur(c){
+  localStorage.setItem('JG_CURRENCY',c);
+  document.body.dataset.cur=c;
+  var cn=document.getElementById('curNow');
+  if(cn)cn.textContent=c;
+}
+function inferCur(data){
+  if(data && (data.currency==='USD'||data.currency==='TZS'))
+    return data.currency;
+  var max=0;
+  ((data&&data.glass)||[]).forEach(function(g){
+    max=Math.max(max,parseFloat(g.price)||0);
+  });
+  /* Bei ya kioo TSH ni maelfu, ya USD ni chini ya 500 */
+  return (max>0 && max<500) ? 'USD' : 'TZS';
+}
+
+/* 1. Hifadhi discount halisi na currency kwenye invoice */
+if(typeof buildCurrentInvoiceData==='function'){
+  var _build=buildCurrentInvoiceData;
+  window.buildCurrentInvoiceData=function(req){
+    var d=_build(req);
+    if(d){
+      d.currency=localStorage.getItem('JG_CURRENCY')||'TZS';
+      var dt=document.getElementById('discountTypeOrder');
+      var di=document.getElementById('discountInputOrder');
+      var at=document.getElementById('discountTypeAcc');
+      var ai=document.getElementById('discountInputAcc');
+      d.discountType=dt?dt.value:'percent';
+      d.discountValue=di?(parseFloat(di.value)||0):0;
+      d.discountPercent=d.discountType==='percent'?d.discountValue:0;
+      d.accDiscountType=at?at.value:'amount';
+      d.accDiscountValue=ai?(parseFloat(ai.value)||0):0;
+    }
+    return d;
+  };
+}
+
+/* 2. Draft ikumbuke currency yake */
+if(typeof saveDraft==='function'){
+  var _save=window.saveDraft;
+  window.saveDraft=function(){
+    _save();
+    try{
+      var raw=localStorage.getItem(DRAFT_KEY);
+      if(!raw)return;
+      var d=JSON.parse(raw);
+      d.currency=localStorage.getItem('JG_CURRENCY')||'TZS';
+      localStorage.setItem(DRAFT_KEY,JSON.stringify(d));
+    }catch(e){}
+  };
+}
+
+/* 3. Ukifungua DB, rudisha bei, currency na discount kama zilivyokuwa */
+var lastData=null;
+if(typeof collectDatabaseEditedRecord==='function'){
+  var _collect=collectDatabaseEditedRecord;
+  window.collectDatabaseEditedRecord=function(){
+    var d=_collect();
+    if(d)lastData=JSON.parse(JSON.stringify(d));
+    return d;
+  };
+}
+if(typeof openDbInFullEditor==='function'){
+  var _open=openDbInFullEditor;
+  window.openDbInFullEditor=function(){
+    _open();
+    setTimeout(function(){
+      var data=lastData;
+      if(!data)return;
+      var c=inferCur(data);
+      setCur(c);
+
+      /* Bei zirudi kama zilivyohifadhiwa, siyo kubadilishwa */
+      var glass=(data.glass||[]).slice().reverse();
+      document.querySelectorAll('.glass-row .unitPrice')
+        .forEach(function(el,i){
+          if(glass[i])el.value=glass[i].price||'';
+        });
+      document.querySelectorAll('.extra-row .extraPrice')
+        .forEach(function(el,i){
+          var x=(data.extras||[])[i];
+          if(x)el.value=x.price||0;
+        });
+      document.querySelectorAll('.accessory-row .accessoryPrice')
+        .forEach(function(el,i){
+          var x=(data.accessories||[])[i];
+          if(x)el.value=x.price||0;
+        });
+      priceEls().forEach(function(el){
+        var v=parseFloat(el.value);
+        if(v>0){el.dataset.baseValue=v;el.dataset.baseCur=c;}
+      });
+
+      /* Discount irudi kama ilivyowekwa */
+      var dt=document.getElementById('discountTypeOrder');
+      var di=document.getElementById('discountInputOrder');
+      if(dt&&di){
+        if(data.discountType){
+          dt.value=data.discountType;
+          di.value=data.discountValue||'';
+        }else if((parseFloat(data.discount)||0)>0){
+          dt.value='amount';
+          di.value=data.discount;
+        }else{
+          dt.value='percent';
+          di.value=data.discountPercent||'';
+        }
+      }
+      var at=document.getElementById('discountTypeAcc');
+      var ai=document.getElementById('discountInputAcc');
+      if(at&&ai){
+        if(data.accDiscountType){
+          at.value=data.accDiscountType;
+          ai.value=data.accDiscountValue||'';
+        }else{
+          at.value='amount';
+          ai.value=data.accessoryDiscount||'';
+        }
+      }
+      if(typeof calculateTotals==='function')calculateTotals();
+      if(typeof saveDraft==='function')saveDraft();
+      if(typeof toast==='function')
+        toast('ORDER IMEFUNGUKA KWA '+c+' KAMA ILIVYOHIFADHIWA');
+    },600);
+  };
+}
+
+/* 4. Ukirudi kwenye mfumo, draft ifunguke kwa currency yake */
+setTimeout(function(){
+  try{
+    var d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');
+    if(d&&(d.currency==='USD'||d.currency==='TZS')){
+      setCur(d.currency);
+      priceEls().forEach(function(el){
+        var v=parseFloat(el.value);
+        if(v>0&&!el.dataset.baseValue){
+          el.dataset.baseValue=v;
+          el.dataset.baseCur=d.currency;
+        }
+      });
+      if(typeof calculateTotals==='function')calculateTotals();
+    }
+  }catch(e){}
+},1300);
+
+})();
+</script><script>
+/* ===== FIX 26: VRN - FREEZE COUNTRY CODE, ANDIKA HERUFI NA NAMBA ===== */
+(function(){
+
+function freezeVRN(){
+  var code=document.getElementById('countryCode');
+  var vrn=document.getElementById('customerPhone');
+  var preview=document.getElementById('phonePreview');
+  if(!vrn)return;
+
+  /* Box ya +255 ibaki kwenye code lakini ifichwe na igande */
+  if(code){
+    code.style.display='none';
+    code.disabled=true;
+    code.tabIndex=-1;
+    var group=code.closest('.phone-group');
+    if(group)group.style.gridTemplateColumns='1fr';
+  }
+
+  /* VRN: herufi na namba, siyo namba tu */
+  vrn.removeAttribute('inputmode');
+  vrn.removeAttribute('maxlength');
+  vrn.setAttribute('autocomplete','off');
+  vrn.setAttribute('autocapitalize','characters');
+  vrn.placeholder='VRN mfano: 40-123456-A';
+
+  if(preview){
+    preview.style.display='none';
+    preview.textContent='';
+  }
+}
+freezeVRN();
+setInterval(freezeVRN,1000);
+
+/* Herufi ziwe kubwa zenyewe, nafasi za mwanzo na mwisho zikatwe */
+document.addEventListener('input',function(e){
+  if(e.target.id!=='customerPhone')return;
+  var el=e.target;
+  var pos=el.selectionStart;
+  var v=el.value.toUpperCase().replace(/[^A-Z0-9\-\/]/g,'');
+  if(v!==el.value){
+    el.value=v;
+    try{el.setSelectionRange(pos,pos);}catch(err){}
+  }
+},true);
+
+/* Ile "Full number: +255 ..." isitokee tena */
+if(typeof updatePhonePreview==='function'){
+  window.updatePhonePreview=function(){
+    var p=document.getElementById('phonePreview');
+    if(p){p.textContent='';p.style.display='none';}
+  };
+}
+
+/* Invoice: VRN ionekane yenyewe, bila +255 mbele */
+if(typeof buildCurrentInvoiceData==='function'){
+  var _build=buildCurrentInvoiceData;
+  window.buildCurrentInvoiceData=function(req){
+    var d=_build(req);
+    if(d)d.countryCode='';
+    return d;
+  };
+}
+if(typeof renderInvoice==='function'){
+  var _render=renderInvoice;
+  window.renderInvoice=function(data){
+    _render(data);
+    var el=document.getElementById('iPhone');
+    if(el&&data)el.textContent=data.customerPhone||'';
+  };
+}
+
+})();
+</script></body>
 </html>

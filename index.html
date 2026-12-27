@@ -10700,5 +10700,59 @@ if(typeof renderInvoice==='function'){
 }
 
 })();
+</script><script>
+/* ===== FIX 28: REMOVE YA GLASS IFICHE NA CUT OUT / HOLES ===== */
+(function(){
+
+function glassHidden(){
+  var ths=document.querySelectorAll('.order-table th');
+  var head=ths[8]; /* UNIT PRICE ya glass */
+  if(!head)return false;
+  return head.textContent.trim().toUpperCase()==='REMOVE';
+}
+
+function syncExtras(){
+  var hide=glassHidden();
+  document.querySelectorAll('.extra-row .extraPrice')
+  .forEach(function(el){
+    if(hide && el.dataset.extraHidden!=='1'){
+      el.dataset.hideValue=el.value;
+      el.dataset.hideBase=el.dataset.baseValue||'';
+      el.dataset.hideBaseCur=el.dataset.baseCur||'';
+      el.value='';
+      delete el.dataset.baseValue;
+      delete el.dataset.baseCur;
+      el.dataset.extraHidden='1';
+    }
+    if(!hide && el.dataset.extraHidden==='1'){
+      el.value=el.dataset.hideValue||'';
+      if(el.dataset.hideBase){
+        el.dataset.baseValue=el.dataset.hideBase;
+        el.dataset.baseCur=el.dataset.hideBaseCur;
+      }
+      delete el.dataset.hideValue;
+      delete el.dataset.hideBase;
+      delete el.dataset.hideBaseCur;
+      delete el.dataset.extraHidden;
+    }
+  });
+}
+
+/* Angalia hali ya kitufe mara kwa mara, ifuate */
+var last=null;
+setInterval(function(){
+  var h=glassHidden();
+  if(h!==last){
+    last=h;
+    syncExtras();
+    if(typeof calculateTotals==='function')calculateTotals();
+    if(typeof saveDraft==='function')saveDraft();
+  }else if(h){
+    /* CUT OUT/HOLES mpya iliyoongezwa ikiwa imefichwa, ifichwe pia */
+    syncExtras();
+  }
+},400);
+
+})();
 </script></body>
 </html>

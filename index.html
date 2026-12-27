@@ -10754,5 +10754,49 @@ setInterval(function(){
 },400);
 
 })();
+</script><script>
+/* ===== FIX 29: TOTAL IKIWA 0 IWE EMPTY, SIYO 0.00 ===== */
+(function(){
+
+function isZeroText(t){
+  t=String(t||'').replace(/[$,]/g,'').trim();
+  return t!=='' && parseFloat(t)===0;
+}
+
+/* Kwenye invoice */
+if(typeof renderInvoice==='function'){
+  var _render=renderInvoice;
+  window.renderInvoice=function(data){
+    _render(data);
+    setTimeout(function(){
+      document.querySelectorAll('#invoiceGlassRows tr')
+      .forEach(function(r){
+        var txt=(r.textContent||'').toUpperCase();
+        if(txt.indexOf('GRAND TOTAL')===-1 &&
+           txt.indexOf('TOTAL PAYABLE')===-1 &&
+           txt.indexOf('SUBTOTAL')===-1 &&
+           txt.indexOf('VAT')===-1 &&
+           txt.indexOf('DISCOUNT')===-1)return;
+        var cs=r.querySelectorAll('td');
+        if(cs.length>=2){
+          var cell=cs[cs.length-2];
+          if(isZeroText(cell.textContent))cell.textContent='';
+        }
+      });
+    },2200);
+  };
+}
+
+/* Kwenye screen, juu ya currency */
+setInterval(function(){
+  ['orderSubtotal','orderVAT','orderDiscount','orderGrandTotal',
+   'accessorySubtotal','accessoryVAT','totalPayableAmount']
+  .forEach(function(id){
+    var el=document.getElementById(id);
+    if(el && isZeroText(el.textContent))el.textContent='';
+  });
+},500);
+
+})();
 </script></body>
 </html>

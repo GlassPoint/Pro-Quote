@@ -1,9 +1,9 @@
-const CACHE_NAME = 'pro-quote-v1';
+const CACHE_NAME = 'pro-quote-v2';
 const FILES = [
   './',
   './index.html',
   './manifest.json',
-  './IMG-20261227-WA2203.jpg'
+  './IMG-20261227-WA2203.png'
 ];
 
 self.addEventListener('install', function(event){

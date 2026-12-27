@@ -10659,5 +10659,46 @@ if(typeof renderInvoice==='function'){
 }
 
 })();
+</script><script>
+/* ===== FIX 27: CUSTOMER ID WAZI = NEW + MSTARI MBELE YAKE ===== */
+(function(){
+
+var input=document.getElementById('customerID');
+if(input)input.placeholder='Acha wazi kama ni NEW';
+
+if(typeof renderInvoice==='function'){
+  var _render=renderInvoice;
+  window.renderInvoice=function(data){
+    _render(data);
+    var el=document.getElementById('iCustomerID');
+    if(!el)return;
+    var id=data&&data.customerID?String(data.customerID).trim():'';
+    if(id){
+      el.textContent=id;
+      return;
+    }
+    el.innerHTML='NEW&nbsp;______________';
+    el.style.whiteSpace='nowrap';
+    var wrap=el.parentElement;
+    if(wrap){
+      wrap.style.whiteSpace='nowrap';
+      wrap.style.flex='none';
+      wrap.style.marginLeft='12px';
+    }
+    var row=wrap?wrap.parentElement:null;
+    if(row){
+      row.style.display='flex';
+      row.style.flexWrap='nowrap';
+      row.style.alignItems='flex-start';
+      var nameSpan=row.children[0];
+      if(nameSpan){
+        nameSpan.style.minWidth='0';
+        nameSpan.style.flex='1';
+      }
+    }
+  };
+}
+
+})();
 </script></body>
 </html>

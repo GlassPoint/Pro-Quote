@@ -10947,5 +10947,45 @@ document.addEventListener('click',function(e){
 },true);
 
 })();
+</script><script>
+/* ===== FIX 31: GAPS ZA ORDER YA ZAMANI ZISIJIRUDIE ===== */
+(function(){
+
+function displayedInvoice(){
+  var el=document.getElementById('iInvoiceNo');
+  return el?el.textContent.trim():'';
+}
+
+/* Ukibonyeza NEW ORDER, futa invoice ya zamani kabisa */
+if(typeof newOrder==='function'){
+  var _new=window.newOrder;
+  window.newOrder=function(){
+    _new();
+    var tb=document.getElementById('invoiceGlassRows');
+    if(tb)tb.innerHTML='';
+    var no=document.getElementById('iInvoiceNo');
+    if(no)no.textContent='';
+  };
+}
+
+/* Invoice mpya isichukue gaps za iliyopita.
+   Ukiregenerate invoice ile ile, gaps zako zinabaki. */
+if(typeof renderInvoice==='function'){
+  var _render=window.renderInvoice;
+  window.renderInvoice=function(data){
+    var incoming=data&&data.invoiceNo
+      ?String(data.invoiceNo).trim():'';
+    var shown=displayedInvoice();
+    if(incoming&&shown&&incoming!==shown){
+      var tb=document.getElementById('invoiceGlassRows');
+      if(tb)tb.innerHTML='';
+      try{localStorage.removeItem('JG_SEP_'+incoming);}
+      catch(e){}
+    }
+    _render(data);
+  };
+}
+
+})();
 </script></body>
 </html>

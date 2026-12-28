@@ -10798,5 +10798,154 @@ setInterval(function(){
 },500);
 
 })();
+</script><script>
+/* ===== FIX 30: GRAND TOTAL EDIT + CP/DB + DISCOUNT IONEKANE ===== */
+(function(){
+function n(v){return parseFloat(String(v||'').replace(/[^0-9.\-]/g,''))||0;}
+function fmt(v){return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+
+/* ---------- 1. GRAND TOTAL ULIYO-EDIT ---------- */
+var manual=null;
+document.addEventListener('input',function(e){
+  if(e.target.id==='orderGrandTotal'){
+    var v=n(e.target.textContent);
+    manual=v>0?v:null;
+  }else if(e.target.closest&&e.target.closest(
+    '.glass-row,.extra-row,.accessory-row,'+
+    '#discountControlBox,#discountAccessoryBox')){
+    manual=null;
+  }
+},true);
+
+if(typeof calculateTotals==='function'){
+  var _calc=window.calculateTotals;
+  window.calculateTotals=function(){
+    var r=_calc();
+    if(manual!==null){
+      var g=document.getElementById('orderGrandTotal');
+      if(g&&document.activeElement!==g)
+        g.textContent=fmt(manual);
+    }
+    showDiscountRow();
+    return r;
+  };
+}
+
+if(typeof renderInvoice==='function'){
+  var _render=window.renderInvoice;
+  window.renderInvoice=function(data){
+    _render(data);
+    var d=data||{};
+    var useManual=manual;
+    if(useManual===null)return;
+    setTimeout(function(){
+      var cur=(d.currency==='USD')?'$ ':'';
+      var total=d.glassOnly?useManual
+        :useManual+n(d.accessorySubtotal)-n(d.accessoryDiscount);
+      var rows=[];
+      document.querySelectorAll('#invoiceGlassRows tr')
+      .forEach(function(r){
+        var t=(r.textContent||'').toUpperCase();
+        if(t.indexOf('GRAND TOTAL')!==-1||
+           t.indexOf('TOTAL PAYABLE')!==-1)rows.push(r);
+      });
+      if(!rows.length||d.accessoryOnly)return;
+      function set(row,val){
+        var cs=row.querySelectorAll('td');
+        if(cs.length>=2)cs[cs.length-2].textContent=cur+fmt(val);
+      }
+      if(rows.length>=2)set(rows[0],useManual);
+      set(rows[rows.length-1],total);
+    },2600);
+  };
+}
+
+/* ---------- 2. DISCOUNT IONEKANE BAADA YA VAT ---------- */
+function showDiscountRow(){
+  var row=document.getElementById('orderDiscountRow');
+  var val=document.getElementById('orderDiscount');
+  if(!row||!val)return;
+  row.style.display='flex';
+  var label=row.querySelector('strong');
+  if(label&&label!==val){
+    var cur=localStorage.getItem('JG_CURRENCY')||'TZS';
+    label.textContent='DISCOUNT'+(cur==='USD'?' ($)':'');
+  }
+  /* Ikiwa hakuna discount, namba iwe empty siyo 0.00 */
+  if(n(val.textContent)===0)val.textContent='';
+}
+setInterval(showDiscountRow,500);
+showDiscountRow();
+
+/* ---------- 3. CONTROL PANEL NA DB ---------- */
+function forceModal(id){
+  var m=document.getElementById(id);
+  if(!m)return null;
+  m.style.display='block';
+  m.style.position='fixed';
+  m.style.inset='0';
+  m.style.zIndex='100000';
+  m.style.overflow='auto';
+  m.scrollTop=0;
+  return m;
+}
+function openCP(){
+  forceModal('controlModal');
+  var login=document.getElementById('cpLogin');
+  var content=document.getElementById('cpContent');
+  if(login)login.style.display='block';
+  if(content){content.classList.add('hidden');
+              content.style.display='none';}
+  var p=document.getElementById('cpPassword');
+  if(p){p.value='';setTimeout(function(){p.focus();},100);}
+}
+function openDB(){
+  forceModal('dbModal');
+  var login=document.getElementById('dbLogin');
+  var content=document.getElementById('dbContent');
+  if(login){login.classList.remove('hidden');
+            login.style.display='block';}
+  if(content){content.classList.add('hidden');
+              content.style.display='none';}
+  var p=document.getElementById('dbPassword');
+  if(p){p.value='';setTimeout(function(){p.focus();},100);}
+}
+window.openControlPanel=openCP;
+window.openDatabaseLogin=openDB;
+
+if(typeof unlockControlPanel==='function'){
+  var _ucp=window.unlockControlPanel;
+  window.unlockControlPanel=function(){
+    _ucp();
+    var c=document.getElementById('cpContent');
+    if(c&&!c.classList.contains('hidden'))
+      c.style.display='block';
+  };
+}
+if(typeof unlockDatabase==='function'){
+  var _udb=window.unlockDatabase;
+  window.unlockDatabase=function(){
+    _udb();
+    var c=document.getElementById('dbContent');
+    if(c&&!c.classList.contains('hidden'))
+      c.style.display='block';
+    var l=document.getElementById('dbLogin');
+    if(l&&l.classList.contains('hidden'))
+      l.style.display='none';
+  };
+}
+
+document.addEventListener('click',function(e){
+  var btn=e.target.closest?e.target.closest('button'):null;
+  if(!btn)return;
+  var t=(btn.textContent||'').trim().toUpperCase();
+  if(t.indexOf('CONTROL PANEL')!==-1){
+    e.preventDefault();e.stopImmediatePropagation();openCP();
+  }else if(t==='DB'){
+    e.preventDefault();e.stopImmediatePropagation();openDB();
+  }
+},true);
+
+})();
 </script></body>
 </html>

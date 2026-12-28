@@ -10987,5 +10987,99 @@ if(typeof renderInvoice==='function'){
 }
 
 })();
+</script><script>
+/* ===== FIX 32: LARAGON/XAMPP OFFLINE MODE ===== */
+(function(){
+var host=location.hostname;
+var isLocal=
+  host==='localhost'||
+  host==='127.0.0.1'||
+  /\.test$/.test(host)||
+  /\.local$/.test(host);
+if(!isLocal)return; /* Mtandaoni, mfumo ubaki kama ulivyo */
+
+var forceLogin=
+  sessionStorage.getItem('JG_FORCE_LOGIN')==='1';
+
+/* Isijizime: logout ya dakika 10 izuiwe hapa local */
+try{
+  var auth=firebase.auth();
+  auth.signOut=function(){
+    return Promise.resolve();
+  };
+}catch(e){}
+
+function hideLocks(){
+  /* Screen ya INGIA ifichwe kama hujaiomba mwenyewe */
+  if(!forceLogin){
+    var btn=document.getElementById('fbBtn');
+    if(btn){
+      var box=btn.parentElement&&btn.parentElement.parentElement;
+      if(box)box.style.display='none';
+    }
+  }
+  /* PIN lock isikufungie ukiwa local */
+  var pin=document.getElementById('pinLock');
+  if(pin&&pin.style.display==='block')
+    pin.style.display='none';
+}
+setInterval(hideLocks,400);
+hideLocks();
+
+/* Kitufe kidogo cha kuingia Firebase ukipata internet */
+function syncButton(){
+  if(document.getElementById('jgSyncBtn'))return;
+  if(!document.body)return;
+  var b=document.createElement('button');
+  b.id='jgSyncBtn';
+  b.type='button';
+  b.style.cssText=
+    'position:fixed;left:10px;bottom:56px;z-index:99998;'+
+    'background:#20b66b;color:#fff;padding:10px 13px;'+
+    'border:none;border-radius:24px;font-weight:900;'+
+    'box-shadow:0 6px 18px rgba(0,0,0,.4)';
+  function paint(){
+    var user=null;
+    try{user=firebase.auth().currentUser;}catch(e){}
+    b.textContent=user
+      ?'🟢 FIREBASE IMESYNC'
+      :'🔴 OFFLINE - INGIA KUSYNC';
+  }
+  paint();
+  setInterval(paint,1500);
+  b.onclick=function(){
+    var user=null;
+    try{user=firebase.auth().currentUser;}catch(e){}
+    if(user){
+      if(typeof toast==='function')
+        toast('TAYARI UMEINGIA, INASYNC');
+      return;
+    }
+    if(!navigator.onLine){
+      alert('Hakuna internet. Unganisha kwanza, '+
+            'ndiyo ubonyeze tena.');
+      return;
+    }
+    sessionStorage.setItem('JG_FORCE_LOGIN','1');
+    location.reload();
+  };
+  document.body.appendChild(b);
+}
+syncButton();
+setTimeout(syncButton,800);
+
+/* Ukiingia kwa mafanikio, ondoa alama ya kulazimisha login */
+try{
+  firebase.auth().onAuthStateChanged(function(user){
+    if(user)sessionStorage.removeItem('JG_FORCE_LOGIN');
+  });
+}catch(e){}
+
+window.addEventListener('online',function(){
+  if(typeof toast==='function')
+    toast('🌐 Internet imerudi. Bonyeza OFFLINE - INGIA KUSYNC');
+});
+
+})();
 </script></body>
 </html>

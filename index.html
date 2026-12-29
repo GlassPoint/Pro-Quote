@@ -11460,5 +11460,32 @@ document.addEventListener('click',function(e){
 setInterval(apply,700);
 apply();
 })();
+</script><script>
+/* ===== FIX 35: VITUFE VYA SCREEN VISIONEKE KWENYE PDF ===== */
+(function(){
+var st=document.createElement('style');
+st.textContent=
+ '@media print{'+
+ '#restoreOrderBtn,#jgZoom,#fmtToggleBtn,#jgSyncBtn,'+
+ '#sepMenu,#toast,.toast,.invoice-actions,'+
+ '#actionsMenu{display:none!important;visibility:hidden!important}'+
+ '}';
+document.head.appendChild(st);
+
+/* Ulinzi wa pili: vifichwe kabla ya print, virudi baadae */
+var ids=['restoreOrderBtn','jgZoom','fmtToggleBtn','jgSyncBtn','sepMenu'];
+window.addEventListener('beforeprint',function(){
+  ids.forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){el.dataset.printHide=el.style.display;el.style.display='none';}
+  });
+});
+window.addEventListener('afterprint',function(){
+  ids.forEach(function(id){
+    var el=document.getElementById(id);
+    if(el)el.style.display=el.dataset.printHide||'';
+  });
+});
+})();
 </script></body>
 </html>

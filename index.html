@@ -11587,5 +11587,103 @@ document.addEventListener('click',function(e){
   }
 },true);
 })();
+</script><script>
+/* ===== FIX 37B: HEADER IRUDI UNIT PRICE, EXTRAS DEFAULT ===== */
+(function(){
+function cur(){return localStorage.getItem('JG_CURRENCY')||'TZS';}
+function sym(){return cur()==='USD'?'$':'TSH';}
+function rate(){
+  var f=document.getElementById('fixedRateInput');
+  var fv=f?(parseFloat(f.value)||0):0;
+  if(fv>0)return fv;
+  var r=document.getElementById('rateInput');
+  return r?(parseFloat(r.value)||0):0;
+}
+function defaultPrice(type){
+  var p=0;
+  if(typeof settings!=='undefined'&&settings.processing){
+    p=(type==='HOLES')
+      ?Number(settings.processing.hole)||0
+      :Number(settings.processing.cutOut)||0;
+  }
+  if(!p)p=(type==='HOLES')?2600:7800;
+  if(cur()==='USD'&&rate()>0)
+    p=Math.round((p/rate())*10000)/10000;
+  return p;
+}
+function restoreHead(h){
+  if(!h||h.textContent.trim()!=='REMOVE')return;
+  h.dataset.allowChange=Date.now();
+  h.textContent='UNIT PRICE ('+sym()+')';
+  h.style.color='';
+}
+function anyPrice(sel){
+  var found=false;
+  document.querySelectorAll(sel).forEach(function(el){
+    if(parseFloat(el.value)>0)found=true;
+  });
+  return found;
+}
+function syncAll(){
+  /* Glass: bei ipo, header iwe UNIT PRICE */
+  var ths=document.querySelectorAll('.order-table th');
+  if(anyPrice('.glass-row .unitPrice'))restoreHead(ths[8]);
+
+  /* Accessories: bei ipo, header iwe UNIT PRICE */
+  if(anyPrice('.accessory-row .accessoryPrice')){
+    document.querySelectorAll('.accessory-head > div')
+    .forEach(function(d){
+      if(d.textContent.trim()==='REMOVE')restoreHead(d);
+    });
+  }
+
+  /* CUT OUT / HOLES tupu zijazwe default */
+  var changed=false;
+  document.querySelectorAll('#extraRows .extra-row')
+  .forEach(function(row){
+    var type=row.children[0]?row.children[0].value:'CUT OUT';
+    var price=row.querySelector('.extraPrice');
+    if(price&&!(parseFloat(price.value)>0)){
+      price.value=defaultPrice(type);
+      delete price.dataset.extraHidden;
+      changed=true;
+    }
+  });
+  if(changed&&typeof calculateTotals==='function')calculateTotals();
+}
+
+/* Ukibonyeza REMOVE yenye bei, irudishe tu, isifiche tena */
+window.addEventListener('click',function(e){
+  var h=e.target.closest?
+    e.target.closest('.order-table th,.accessory-head > *'):null;
+  if(!h)return;
+  h.dataset.allowChange=Date.now();
+  if(h.textContent.trim()==='REMOVE'){
+    var isGlass=!!h.closest('.order-table');
+    var has=isGlass
+      ?anyPrice('.glass-row .unitPrice')
+      :anyPrice('.accessory-row .accessoryPrice');
+    if(has){
+      e.preventDefault();
+      e.stopPropagation();
+      restoreHead(h);
+      syncAll();
+    }
+  }
+},true);
+
+/* CUT OUT / HOLES mpya */
+if(typeof addExtra==='function'&&!window.__extraDefault37B){
+  window.__extraDefault37B=true;
+  var _addExtra=window.addExtra;
+  window.addExtra=function(type){
+    _addExtra(type);
+    setTimeout(syncAll,30);
+  };
+}
+
+setInterval(syncAll,500);
+syncAll();
+})();
 </script></body>
 </html>

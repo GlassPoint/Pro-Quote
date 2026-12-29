@@ -11081,5 +11081,234 @@ window.addEventListener('online',function(){
 });
 
 })();
+</script><script>
+/* ===== FIX 33B: TSH + UTULIVU + FORMAT 2, GAPS ZISIGUSWE ===== */
+(function(){
+function cur(){return localStorage.getItem('JG_CURRENCY')||'TZS';}
+function sym(){return cur()==='USD'?'$':'TSH';}
+function fmtMode(){return localStorage.getItem('JG_INVOICE_FORMAT')||'2';}
+
+var st=document.createElement('style');
+st.textContent=
+ '#orderDiscountRow{display:flex!important}'+
+ '#invoicePaper>div:last-child{break-inside:avoid!important;page-break-inside:avoid!important}'+
+ '.invoice-lower,.signatures{break-inside:avoid!important;page-break-inside:avoid!important}'+
+ '@media print{#fmtToggleBtn{display:none!important}}';
+document.head.appendChild(st);
+
+/* ---------- LABELS ZA SCREEN ---------- */
+function setLabel(id,text){
+  var el=document.getElementById(id);
+  if(!el)return;
+  var lab=el.parentElement.querySelector('strong');
+  if(lab&&lab!==el&&lab.textContent!==text)lab.textContent=text;
+}
+function fixScreen(){
+  var s=' ('+sym()+')';
+  setLabel('orderSubtotal','SUBTOTAL'+s);
+  setLabel('orderDiscount','DISCOUNT'+s);
+  setLabel('orderGrandTotal','GRAND TOTAL'+s);
+  setLabel('accessorySubtotal','SUBTOTAL'+s);
+  setLabel('accessoryVAT','VAT'+s);
+  setLabel('totalPayableAmount','GRAND TOTAL'+s);
+  var vl=document.getElementById('orderVatLabel');
+  if(vl){
+    var rate=(typeof settings!=='undefined'&&settings.vat!==undefined)?settings.vat:18;
+    var want='VAT ('+rate+'%)'+s;
+    if(vl.textContent!==want)vl.textContent=want;
+  }
+  document.querySelectorAll('.order-table th').forEach(function(th){
+    var t=th.textContent.trim();
+    if(t.indexOf('UNIT PRICE')===0)th.textContent='UNIT PRICE'+s;
+    if(t.indexOf('AMOUNT')===0)th.textContent='AMOUNT'+s;
+  });
+  document.querySelectorAll('.accessory-head > div').forEach(function(d){
+    var t=d.textContent.trim();
+    if(t.indexOf('UNIT PRICE')===0)d.textContent='UNIT PRICE'+s;
+    if(t.indexOf('AMOUNT')===0)d.textContent='AMOUNT'+s;
+  });
+  var bp=document.getElementById('bulkPrice');
+  if(bp){
+    var lb=bp.parentElement.querySelector('label');
+    if(lb)lb.textContent='Price'+s;
+  }
+  ['discountTypeOrder','discountTypeAcc'].forEach(function(id){
+    var sel=document.getElementById(id);
+    if(sel){
+      var op=sel.querySelector('option[value="amount"]');
+      if(op)op.textContent=sym()+' - Kiwango';
+    }
+  });
+  var dr=document.getElementById('orderDiscountRow');
+  if(dr)dr.style.display='flex';
+}
+
+/* ---------- INVOICE CURRENCY, GAPS NA EDIT ZISIGUSWE ---------- */
+var lastData=null;
+function fixInvoiceCurrency(){
+  var c=(lastData&&lastData.currency)||cur();
+  document.querySelectorAll('#invoicePaper th').forEach(function(th){
+    var t=th.textContent.trim();
+    if(t.indexOf('UNIT PRICE')===0)
+      th.textContent='UNIT PRICE'+(c==='USD'?' ($)':'');
+    if(t.indexOf('AMOUNT')===0)
+      th.textContent='AMOUNT'+(c==='USD'?' ($)':'');
+  });
+  document.querySelectorAll('#invoiceGlassRows tr').forEach(function(r){
+    if(r.classList.contains('sep-row'))return; /* GAP ISIGUSWE */
+    var txt=(r.textContent||'').toUpperCase();
+    r.querySelectorAll('td').forEach(function(td){
+      if(td.getAttribute('contenteditable')==='true')return; /* EDIT ISIGUSWE */
+      if(c!=='USD'){
+        var v=td.textContent.trim()
+          .replace(/\(\s*(TSH|TZS|\$)\s*\)/g,'')
+          .replace(/^(TSH|TZS|\$)\s+/,'').trim();
+        if(td.textContent.trim()!==v&&/TSH|TZS|\$/.test(td.textContent))
+          td.textContent=v;
+      }
+    });
+    if(c==='USD'&&(txt.indexOf('GRAND TOTAL')!==-1||
+                   txt.indexOf('TOTAL PAYABLE')!==-1)){
+      var cs=r.querySelectorAll('td');
+      if(cs.length>=2){
+        var cell=cs[cs.length-2];
+        if(cell.getAttribute('contenteditable')!=='true'){
+          var v=cell.textContent.trim();
+          if(v&&v.indexOf('$')===-1&&/^[0-9]/.test(v))
+            cell.textContent='$ '+v;
+        }
+      }
+    }
+  });
+}
+
+/* ---------- FORMAT 2, INAANDIKWA MARA MOJA TU ---------- */
+var orig=null;
+function captureOrig(){
+  if(orig)return;
+  var boxes=document.querySelectorAll('.invoice-lower-box');
+  orig={
+    company:document.querySelector('.invoice-company').innerHTML,
+    address:document.querySelector('.invoice-address').innerHTML,
+    phone:document.querySelector('.invoice-phone').innerHTML,
+    heading:document.querySelector('.invoice-heading h2').innerHTML,
+    lower1:boxes[0]?boxes[0].innerHTML:'',
+    lower2:boxes[1]?boxes[1].innerHTML:''
+  };
+}
+function applyFormat(force){
+  captureOrig();
+  var paper=document.getElementById('invoicePaper');
+  var mode=fmtMode();
+  /* Tayari ipo format hii: usiandike upya, edit zako zibaki */
+  if(!force&&paper.dataset.fmtApplied===mode){
+    fixInvoiceCurrency();paintToggle();return;
+  }
+  paper.dataset.fmtApplied=mode;
+  var boxes=document.querySelectorAll('.invoice-lower-box');
+  var days=(lastData&&lastData.workingDays)||
+    (document.getElementById('invoiceWorkingDays')||{}).textContent||'';
+  if(mode==='2'){
+    document.querySelector('.invoice-company').textContent='JAVA GLASS LTD';
+    document.querySelector('.invoice-address').textContent=
+      'ADD: PLOT 3 MANDELA ROAD, DAR ES SALAAM TANZANIA';
+    document.querySelector('.invoice-phone').textContent=
+      'Customer Service Number TEL: 0610 100 385';
+    document.querySelector('.invoice-heading h2').textContent='Proforma Invoice';
+    if(boxes[0])boxes[0].innerHTML=
+      '<div class="invoice-lower-title">BANK DETAILS:</div>'+
+      '<div class="invoice-lower-row"><span>Account Name</span><span>JAVA GLASS LTD</span></div>'+
+      '<div class="invoice-lower-row"><span>Account Number</span><span>015 036 210 6800 (Tshs) CRDB</span></div>'+
+      '<div class="invoice-lower-row"><span></span><span>025 036 210 6800 (Tshs) CRDB</span></div>'+
+      '<div class="invoice-lower-title" style="margin-top:6px">M PESA:</div>'+
+      '<div class="invoice-lower-row"><span>Name</span><span>JAVA GLASS</span></div>'+
+      '<div class="invoice-lower-row"><span>Number</span><span>5509334</span></div>'+
+      '<span style="display:none"><span id="invoiceBank1"></span>'+
+      '<span id="invoiceBank2"></span><span id="invoiceMpesa"></span></span>';
+    if(boxes[1])boxes[1].innerHTML=
+      '<div class="invoice-lower-title">DELIVERY DATE:</div>'+
+      '<div>Work will be conducted in <strong id="invoiceWorkingDays">'+
+      days+'</strong> working days</div>';
+    var sig=['Seller','Checked By','Manager','Customer'];
+    document.querySelectorAll('.signatures > div').forEach(function(d,i){
+      if(sig[i]&&d.childNodes[2])d.childNodes[2].textContent=sig[i];
+    });
+  }else{
+    document.querySelector('.invoice-company').innerHTML=orig.company;
+    document.querySelector('.invoice-address').innerHTML=orig.address;
+    document.querySelector('.invoice-phone').innerHTML=orig.phone;
+    document.querySelector('.invoice-heading h2').innerHTML=orig.heading;
+    if(boxes[0])boxes[0].innerHTML=orig.lower1;
+    if(boxes[1])boxes[1].innerHTML=orig.lower2;
+    var wd=document.getElementById('invoiceWorkingDays');
+    if(wd)wd.textContent=days;
+    var sig2=['SELLER','CHECKED BY','MANAGER','CUSTOMER NAME'];
+    document.querySelectorAll('.signatures > div').forEach(function(d,i){
+      if(sig2[i]&&d.childNodes[2])d.childNodes[2].textContent=sig2[i];
+    });
+  }
+  fixInvoiceCurrency();
+  paintToggle();
+}
+function paintToggle(){
+  var b=document.getElementById('fmtToggleBtn');
+  if(b)b.textContent='🧾 INVOICE FORMAT: '+fmtMode()+
+    ' (bonyeza kubadili '+(fmtMode()==='2'?'1':'2')+')';
+}
+function ensureToggle(){
+  if(document.getElementById('fmtToggleBtn'))return;
+  var actions=document.querySelector('.invoice-actions');
+  if(!actions)return;
+  var b=document.createElement('button');
+  b.id='fmtToggleBtn';b.type='button';
+  b.style.cssText='width:100%;padding:13px;margin-bottom:8px;'+
+    'background:#f59342;color:#111;border:none;border-radius:30px;'+
+    'font-weight:900;font-size:15px';
+  b.onclick=function(){
+    localStorage.setItem('JG_INVOICE_FORMAT',fmtMode()==='2'?'1':'2');
+    applyFormat(true);
+    if(typeof toast==='function')
+      toast('INVOICE FORMAT '+fmtMode()+' IMECHAGULIWA');
+  };
+  actions.insertBefore(b,actions.firstChild);
+  paintToggle();
+}
+
+/* ---------- GENERATE: ROWS/GAPS HAZIGUSWI ---------- */
+if(typeof renderInvoice==='function'){
+  var _render=window.renderInvoice;
+  window.renderInvoice=function(data){
+    lastData=data||lastData;
+    _render(data);       /* FIX 20 inarudisha gaps zako hapa */
+    applyFormat(false); /* kichwa/chini tu, mara moja */
+    fixScreen();
+  };
+}
+
+/* Observer: ikiona unaedit gap, inanyamaza */
+var busy=false;
+var obs=new MutationObserver(function(mutations){
+  var editing=mutations.some(function(m){
+    var n=m.target.nodeType===1?m.target:m.target.parentElement;
+    return n&&n.closest&&n.closest('.sep-row,[contenteditable="true"]');
+  });
+  if(editing||busy)return;
+  busy=true;
+  requestAnimationFrame(function(){
+    fixScreen();fixInvoiceCurrency();busy=false;
+  });
+});
+obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+
+document.addEventListener('click',function(e){
+  if(e.target.id==='btnToUSD'||e.target.id==='btnToTZS')
+    setTimeout(function(){fixScreen();fixInvoiceCurrency();},30);
+},true);
+
+ensureToggle();
+applyFormat(false);
+fixScreen();
+setInterval(function(){ensureToggle();fixScreen();},1000);
+})();
 </script></body>
 </html>

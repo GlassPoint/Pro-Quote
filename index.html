@@ -11685,5 +11685,69 @@ if(typeof addExtra==='function'&&!window.__extraDefault37B){
 setInterval(syncAll,500);
 syncAll();
 })();
+</script><script>
+/* ===== FIX 38: BEI YA CUT OUT/HOLES ISIFICHWE NA GLASS ===== */
+(function(){
+function cur(){return localStorage.getItem('JG_CURRENCY')||'TZS';}
+function rate(){
+  var f=document.getElementById('fixedRateInput');
+  var fv=f?(parseFloat(f.value)||0):0;
+  if(fv>0)return fv;
+  var r=document.getElementById('rateInput');
+  return r?(parseFloat(r.value)||0):0;
+}
+function defaultPrice(type){
+  var p=0;
+  if(typeof settings!=='undefined'&&settings.processing){
+    p=(type==='HOLES')
+      ?Number(settings.processing.hole)||0
+      :Number(settings.processing.cutOut)||0;
+  }
+  if(!p)p=(type==='HOLES')?2600:7800;
+  if(cur()==='USD'&&rate()>0)
+    p=Math.round((p/rate())*10000)/10000;
+  return p;
+}
+var valDesc=Object.getOwnPropertyDescriptor(
+  HTMLInputElement.prototype,'value');
+
+function guardExtra(row){
+  var price=row.querySelector('.extraPrice');
+  if(!price)return;
+  var type=row.children[0]?row.children[0].value:'CUT OUT';
+
+  /* Jaza default kama ni tupu */
+  if(!(parseFloat(price.value)>0)){
+    valDesc.set.call(price,defaultPrice(type));
+    delete price.dataset.extraHidden;
+  }
+  if(price.dataset.extraGuard==='1')return;
+  price.dataset.extraGuard='1';
+
+  Object.defineProperty(price,'value',{
+    configurable:true,
+    get:function(){return valDesc.get.call(price);},
+    set:function(v){
+      /* Script ikijaribu kuifuta bei, ikatae.
+         Wewe ukiandika bei nyingine, inakubali. */
+      if(String(v==null?'':v).trim()===''&&
+         document.activeElement!==price){
+        return;
+      }
+      valDesc.set.call(price,v);
+    }
+  });
+}
+function install(){
+  document.querySelectorAll('#extraRows .extra-row')
+  .forEach(guardExtra);
+}
+install();
+setInterval(install,500);
+setTimeout(function(){
+  install();
+  if(typeof calculateTotals==='function')calculateTotals();
+},300);
+})();
 </script></body>
 </html>

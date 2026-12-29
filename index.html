@@ -11310,5 +11310,155 @@ applyFormat(false);
 fixScreen();
 setInterval(function(){ensureToggle();fixScreen();},1000);
 })();
+</script><script>
+/* ===== FIX 34: FORMAT 2 KAMA YA COMPANY, KAMA ILIVYO ===== */
+(function(){
+var st=document.createElement('style');
+st.textContent=
+ /* KICHWA - RED */
+ '#invoicePaper.fmt2{font-family:Georgia,"Times New Roman",serif}'+
+ '#invoicePaper.fmt2 .invoice-company{font-family:Georgia,serif;'+
+   'font-style:italic;font-weight:600;font-size:27px;letter-spacing:1px;'+
+   'border-top:1px solid #555;padding-top:14px;margin:0 40px}'+
+ '#invoicePaper.fmt2 .invoice-address{font-size:12px;margin-top:5px}'+
+ '#invoicePaper.fmt2 .invoice-phone{font-size:12px;margin-top:3px}'+
+ '#invoicePaper.fmt2 .invoice-heading{border-bottom:none;'+
+   'display:flex;align-items:center;gap:18px;margin:16px 10px 8px;padding:0}'+
+ '#invoicePaper.fmt2 .invoice-heading:before,'+
+ '#invoicePaper.fmt2 .invoice-heading:after{content:"";flex:1;'+
+   'border-top:2px solid #2b5cab;border-bottom:1px solid #999;height:5px}'+
+ '#invoicePaper.fmt2 .invoice-heading h2{font-family:Georgia,serif;'+
+   'font-weight:500;font-size:30px;white-space:nowrap}'+
+ /* BOX ZA CUSTOMER NA INVOICE */
+ '#invoicePaper.fmt2 .invoice-box{border:1.5px solid #222;'+
+   'border-radius:14px;padding:9px 12px;font-size:11px;line-height:1.65}'+
+ /* CHINI - BLUE, HAKUNA BOX */
+ '#invoicePaper.fmt2 .invoice-lower{display:block;margin-top:26px}'+
+ '#invoicePaper.fmt2 .invoice-lower-box{border:none!important;'+
+   'border-radius:0;padding:0;min-height:0;font-size:12px;line-height:1.75}'+
+ '#invoicePaper.fmt2 .fmt2-foot{font-weight:700;text-align:left}'+
+ '#invoicePaper.fmt2 .fmt2-foot .t{font-weight:900;margin-top:14px}'+
+ '#invoicePaper.fmt2 .fmt2-foot .t:first-child{margin-top:0}'+
+ /* SIGNATURES BILA MISTARI YA DOTS */
+ '#invoicePaper.fmt2 .signatures{margin-top:55px;text-align:left;'+
+   'font-size:12px;font-weight:700}'+
+ '#invoicePaper.fmt2 .signature-line{display:none}'+
+ '#invoicePaper.fmt2 #invSeller,'+
+ '#invoicePaper.fmt2 #invManager,'+
+ '#invoicePaper.fmt2 #invCustomer{display:none}'+
+ '@media print{#invoicePaper.fmt2 .invoice-company{font-size:24px}'+
+ '#invoicePaper.fmt2 .invoice-heading h2{font-size:27px}}';
+document.head.appendChild(st);
+
+function mode(){return localStorage.getItem('JG_INVOICE_FORMAT')||'2';}
+function paper(){return document.getElementById('invoicePaper');}
+
+function setText(el,text){
+  if(el&&el.textContent!==text)el.textContent=text;
+}
+/* Badili label tu, thamani ibaki */
+function relabel(id,label){
+  var el=document.getElementById(id);
+  if(!el)return;
+  var strong=el.parentElement.querySelector('strong');
+  if(strong)setText(strong,label);
+}
+function fixLabels2(){
+  relabel('iName','Account Name : ');
+  relabel('iCustomerID','Customer ID: ');
+  relabel('iAddress','Address:');
+  relabel('iCustomerTIN','TIN: ');
+  relabel('iPhone','VRN: ');
+  relabel('iInvoiceNo','Invoice No:');
+  relabel('iDate','Date :');
+  relabel('iSellerTIN','Tin: ');
+  /* Date iwe 20261229, siyo 29/12/2026 */
+  var d=document.getElementById('iDate');
+  if(d){
+    var m=d.textContent.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if(m)d.textContent=m[3]+m[2]+m[1];
+  }
+  var addr=document.getElementById('iAddress');
+  if(addr&&addr.textContent.trim()&&
+     !/\.$/.test(addr.textContent.trim()))
+    addr.textContent=addr.textContent.trim()+'.';
+}
+function fixLabels1(){
+  relabel('iName','NAME:');
+  relabel('iCustomerID','CUSTOMER ID:');
+  relabel('iAddress','ADDRESS:');
+  relabel('iCustomerTIN','TIN:');
+  relabel('iPhone','VRN:');
+  relabel('iInvoiceNo','INVOICE NO:');
+  relabel('iDate','DATE:');
+  relabel('iSellerTIN','SELLER TIN:');
+}
+
+function footer2(){
+  var boxes=document.querySelectorAll('.invoice-lower-box');
+  if(!boxes.length)return;
+  if(boxes[0].dataset.fmt2Foot==='1'){
+    if(boxes[1])boxes[1].style.display='none';
+    return;
+  }
+  var days=(document.getElementById('invoiceWorkingDays')||{})
+    .textContent||'';
+  boxes[0].dataset.fmt2Foot='1';
+  boxes[0].innerHTML=
+   '<div class="fmt2-foot">'+
+   '<div class="t">BANK DETAILS</div>'+
+   '<div>Account Name : JAVA GLASS LTD</div>'+
+   '<div>Account Number :&nbsp; 015 036 210 6800 (Tshs) CRDB</div>'+
+   '<div>025 036 210 6800 (Tshs) CRDB</div>'+
+   '<div class="t">M PESA</div>'+
+   '<div>Name :&nbsp;&nbsp;&nbsp; JAVA GLASS</div>'+
+   '<div>Number :&nbsp; 5509334</div>'+
+   '<div class="t">DELIVERY DATE</div>'+
+   '<div>Work will be conducted in '+
+   '<span id="invoiceWorkingDays">'+days+'</span> working days</div>'+
+   '<span style="display:none"><span id="invoiceBank1"></span>'+
+   '<span id="invoiceBank2"></span><span id="invoiceMpesa"></span></span>'+
+   '</div>';
+  if(boxes[1])boxes[1].style.display='none';
+}
+function signatures2(){
+  var sig=['Seller','Checked By','Manager','Customer'];
+  document.querySelectorAll('.signatures > div').forEach(function(d,i){
+    if(sig[i]&&d.childNodes[2])setText(d.childNodes[2],sig[i]);
+  });
+}
+
+function apply(){
+  var p=paper();if(!p)return;
+  if(mode()==='2'){
+    p.classList.add('fmt2');
+    fixLabels2();
+    footer2();
+    signatures2();
+  }else{
+    if(p.classList.contains('fmt2')){
+      p.classList.remove('fmt2');
+      fixLabels1();
+      var boxes=document.querySelectorAll('.invoice-lower-box');
+      boxes.forEach(function(b){
+        delete b.dataset.fmt2Foot;
+        b.style.display='';
+      });
+    }
+  }
+}
+if(typeof renderInvoice==='function'){
+  var _render=window.renderInvoice;
+  window.renderInvoice=function(data){
+    _render(data);
+    apply();
+  };
+}
+document.addEventListener('click',function(e){
+  if(e.target.id==='fmtToggleBtn')setTimeout(apply,60);
+},true);
+setInterval(apply,700);
+apply();
+})();
 </script></body>
 </html>

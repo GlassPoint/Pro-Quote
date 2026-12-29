@@ -11285,20 +11285,18 @@ if(typeof renderInvoice==='function'){
   };
 }
 
-/* Observer: ikiona unaedit gap, inanyamaza */
-var busy=false;
-var obs=new MutationObserver(function(mutations){
-  var editing=mutations.some(function(m){
-    var n=m.target.nodeType===1?m.target:m.target.parentElement;
-    return n&&n.closest&&n.closest('.sep-row,[contenteditable="true"]');
-  });
-  if(editing||busy)return;
-  busy=true;
-  requestAnimationFrame(function(){
-    fixScreen();fixInvoiceCurrency();busy=false;
-  });
-});
-obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+/* Hakuna observer: labels zinarekebishwa kwa tukio tu */
+var fixTimer=null;
+function scheduleFix(){
+  clearTimeout(fixTimer);
+  fixTimer=setTimeout(function(){
+    fixScreen();
+    fixInvoiceCurrency();
+  },60);
+}
+document.addEventListener('input',scheduleFix,true);
+document.addEventListener('change',scheduleFix,true);
+document.addEventListener('click',scheduleFix,true);
 
 document.addEventListener('click',function(e){
   if(e.target.id==='btnToUSD'||e.target.id==='btnToTZS')

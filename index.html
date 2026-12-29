@@ -11485,5 +11485,107 @@ window.addEventListener('afterprint',function(){
   });
 });
 })();
+</script><script>
+/* ===== FIX 36: LABELS ZITULIE 100%, HAKUNA SHAKE ===== */
+(function(){
+function cur(){return localStorage.getItem('JG_CURRENCY')||'TZS';}
+function sym(){return cur()==='USD'?'$':'TSH';}
+
+var desc=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+
+function normalize(v){
+  v=String(v==null?'':v);
+  var s=' ('+sym()+')';
+  v=v.replace(/\(\s*\)/g,s);                 /* () -> (TSH) au ($) */
+  v=v.replace(/\((TSH|TZS)\)/g,s);           /* TZS -> TSH */
+  if(cur()==='USD')v=v.replace(/\(\$\)/g,'($)');
+  /* Label tupu iongezewe mabano */
+  if(/^(SUBTOTAL|DISCOUNT|GRAND TOTAL|UNIT PRICE|AMOUNT|Price)$/
+     .test(v.trim()))
+    v=v.trim()+s;
+  if(/^VAT\s*\(\d+%\)$/.test(v.trim()))
+    v=v.trim()+s;
+  if(v.trim()==='VAT')v='VAT'+s;
+  return v;
+}
+
+function guard(el,isHead){
+  if(!el||el.dataset.labelGuard==='1')return;
+  el.dataset.labelGuard='1';
+  Object.defineProperty(el,'textContent',{
+    configurable:true,
+    get:function(){return desc.get.call(el);},
+    set:function(v){
+      var now=desc.get.call(el).trim();
+      var next=String(v==null?'':v).trim();
+      /* REMOVE imewekwa: script nyingine isirudishe UNIT PRICE.
+         Wewe ukiibonyeza mwenyewe, inaruhusiwa. */
+      if(isHead&&now==='REMOVE'&&next.indexOf('UNIT PRICE')===0){
+        var allow=Number(el.dataset.allowChange||0);
+        if(Date.now()-allow>300)return;
+      }
+      desc.set.call(el,normalize(v));
+    }
+  });
+  /* Rekebisha kilichopo sasa hivi */
+  var curText=desc.get.call(el);
+  if(curText.trim()!=='REMOVE')
+    desc.set.call(el,normalize(curText));
+  if(isHead){
+    el.addEventListener('click',function(){
+      el.dataset.allowChange=Date.now();
+    },true);
+  }
+}
+
+function install(){
+  /* SUBTOTAL / DISCOUNT / GRAND TOTAL / VAT za screen */
+  ['orderSubtotal','orderDiscount','orderGrandTotal',
+   'accessorySubtotal','accessoryVAT','totalPayableAmount']
+  .forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){
+      var lab=el.parentElement.querySelector('strong');
+      if(lab&&lab!==el)guard(lab,false);
+    }
+  });
+  guard(document.getElementById('orderVatLabel'),false);
+
+  /* UNIT PRICE / AMOUNT za glass na accessories */
+  document.querySelectorAll('.order-table th')
+    .forEach(function(th){guard(th,true);});
+  document.querySelectorAll('.accessory-head > div')
+    .forEach(function(d){guard(d,true);});
+
+  /* Price ya Bulk */
+  var bp=document.getElementById('bulkPrice');
+  if(bp)guard(bp.parentElement.querySelector('label'),false);
+
+  /* Discount type: TSH - Kiwango */
+  ['discountTypeOrder','discountTypeAcc'].forEach(function(id){
+    var sel=document.getElementById(id);
+    if(sel){
+      var op=sel.querySelector('option[value="amount"]');
+      if(op)guard(op,false);
+    }
+  });
+}
+install();
+setTimeout(install,500);
+setTimeout(install,1500);
+
+/* Currency ikibadilika, labels zibadilike mara moja tu */
+document.addEventListener('click',function(e){
+  if(e.target.id==='btnToUSD'||e.target.id==='btnToTZS'){
+    setTimeout(function(){
+      document.querySelectorAll('[data-label-guard="1"]')
+      .forEach(function(el){
+        var t=el.textContent;
+        if(t.trim()!=='REMOVE')el.textContent=t;
+      });
+    },80);
+  }
+},true);
+})();
 </script></body>
 </html>

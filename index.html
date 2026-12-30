@@ -11942,5 +11942,43 @@ setTimeout(function(){
   setTimeout(applyHide,500);
 },900);
 })();
+</script><script>
+/* ===== FIX 40: PIN NA LOGOUT ZITOKE KABISA ===== */
+(function(){
+/* Zima muda wake */
+window.PIN_TIME=24*60*60*1000;
+window.LOGOUT_TIME=24*60*60*1000;
+try{PIN_TIME=window.PIN_TIME;}catch(e){}
+try{LOGOUT_TIME=window.LOGOUT_TIME;}catch(e){}
+
+/* Kama kuna function za kuonyesha PIN/logout, zizime */
+['showPin','showPIN','lockScreen','showLock','doLogout',
+ 'logout','autoLogout','checkPin','verifyPin'].forEach(function(n){
+  if(typeof window[n]==='function'){
+    window[n]=function(){};
+  }
+});
+
+/* PIN ikijaribu kujitokeza, ifiche papo hapo */
+function hidePin(){
+  document.querySelectorAll(
+    '[id*="pin" i],[class*="pin" i],'+
+    '[id*="lock" i],[class*="lock" i]')
+  .forEach(function(el){
+    var t=(el.textContent||'').toUpperCase();
+    if(t.indexOf('PIN')>-1||t.indexOf('LOGOUT')>-1||
+       t.indexOf('INGIZA')>-1){
+      el.style.display='none';
+    }
+  });
+  document.body.style.overflow='';
+}
+hidePin();
+new MutationObserver(hidePin).observe(document.body,{
+  childList:true,subtree:true,
+  attributes:true,attributeFilter:['style','class']
+});
+setInterval(hidePin,1000);
+})();
 </script></body>
 </html>

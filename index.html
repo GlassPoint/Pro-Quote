@@ -11749,5 +11749,198 @@ setTimeout(function(){
   if(typeof calculateTotals==='function')calculateTotals();
 },300);
 })();
+</script><script>
+/* ===== FIX 39: TOGGLE+EXTRAS, LABEL+TOTAL EDITABLE, RUDI ULIPOISHIA ===== */
+(function(){
+function cur(){return localStorage.getItem('JG_CURRENCY')||'TZS';}
+function sym(){return cur()==='USD'?'$':'TSH';}
+var valDesc=Object.getOwnPropertyDescriptor(
+  HTMLInputElement.prototype,'value');
+
+/* ---------- 1. UNIT PRICE ifiche glass + CUT OUT/HOLES ---------- */
+function head(){return document.querySelectorAll('.order-table th')[8];}
+function hidden(){return localStorage.getItem('JG_HIDE_GLASS')==='1';}
+function defaultPrice(type){
+  var p=(type==='HOLES')?2600:7800;
+  if(typeof settings!=='undefined'&&settings.processing){
+    var v=(type==='HOLES')
+      ?Number(settings.processing.hole)
+      :Number(settings.processing.cutOut);
+    if(v>0)p=v;
+  }
+  return p;
+}
+function guardExtras(){
+  document.querySelectorAll('#extraRows .extra-row')
+  .forEach(function(row){
+    var price=row.querySelector('.extraPrice');
+    if(!price||price.dataset.guard39==='1')return;
+    price.dataset.guard39='1';
+    Object.defineProperty(price,'value',{
+      configurable:true,
+      get:function(){return valDesc.get.call(price);},
+      set:function(v){
+        if(String(v==null?'':v).trim()===''&&
+           !hidden()&&document.activeElement!==price)return;
+        valDesc.set.call(price,v);
+      }
+    });
+  });
+}
+function applyHide(){
+  guardExtras();
+  var h=head();if(!h)return;
+  var hide=hidden();
+  document.querySelectorAll('.glass-row .unitPrice')
+  .forEach(function(el){
+    if(hide){
+      if(el.value)el.dataset.hideValue=el.value;
+      el.value='';
+    }else if(!el.value&&el.dataset.hideValue){
+      el.value=el.dataset.hideValue;
+    }
+  });
+  document.querySelectorAll('#extraRows .extra-row')
+  .forEach(function(row){
+    var price=row.querySelector('.extraPrice');
+    if(!price)return;
+    var type=row.children[0]?row.children[0].value:'CUT OUT';
+    if(hide){
+      if(price.value)price.dataset.hideValue=price.value;
+      valDesc.set.call(price,'');
+    }else if(!price.value){
+      valDesc.set.call(price,
+        price.dataset.hideValue||defaultPrice(type));
+    }
+  });
+  h.dataset.allowChange=Date.now();
+  h.textContent=hide?'REMOVE':'UNIT PRICE ('+sym()+')';
+  h.style.color=hide?'#ff5252':'';
+  if(typeof calculateTotals==='function')calculateTotals();
+}
+window.addEventListener('click',function(e){
+  var th=e.target.closest?e.target.closest('.order-table th'):null;
+  if(!th||th!==head())return;
+  e.preventDefault();e.stopPropagation();
+  localStorage.setItem('JG_HIDE_GLASS',hidden()?'0':'1');
+  applyHide();
+  if(typeof saveDraft==='function')saveDraft();
+},true);
+setInterval(guardExtras,600);
+setTimeout(applyHide,600);
+
+/* ---------- 2. LABEL na KIASI editable, invoice zote mbili ---------- */
+var manualLabel=localStorage.getItem('JG_MANUAL_TOTAL_LABEL')||'';
+var manualTotal=localStorage.getItem('JG_MANUAL_TOTAL')||'';
+function fmt(n){
+  return Number(n).toLocaleString('en-US',
+    {minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function totalPairs(){
+  var pairs=[],seen=[];
+  /* Zilizokwisha kuwekwa editable (label inaweza kuwa MONEY sasa) */
+  document.querySelectorAll('[data-total-label39="1"]')
+  .forEach(function(lab){
+    if(lab.nextElementSibling)
+      pairs.push({label:lab,amount:lab.nextElementSibling});
+    seen.push(lab);
+  });
+  document.querySelectorAll('td,th,div,span,strong')
+  .forEach(function(el){
+    if(seen.indexOf(el)>-1)return;
+    var t=(el.textContent||'').trim().toUpperCase();
+    if(t==='GRAND TOTAL'||t.indexOf('TOTAL PAYABLE')===0){
+      var cell=el.nextElementSibling;
+      /* Ruka za screen, tunataka za invoice tu */
+      if(cell&&!cell.id)
+        pairs.push({label:el,amount:cell});
+    }
+  });
+  return pairs;
+}
+function editable(el,isLabel){
+  el.contentEditable='true';
+  el.style.outline='2px dashed #ff9800';
+  el.style.cursor='text';
+  el.title=isLabel?'Bonyeza kuedit jina':'Bonyeza kuedit kiasi';
+  el.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){e.preventDefault();el.blur();}
+  });
+  el.addEventListener('blur',function(){
+    if(isLabel){
+      manualLabel=el.textContent.trim();
+      if(manualLabel)
+        localStorage.setItem('JG_MANUAL_TOTAL_LABEL',manualLabel);
+    }else{
+      var n=parseFloat(el.textContent.replace(/[^0-9.]/g,''));
+      if(!isNaN(n)){
+        manualTotal=fmt(n);
+        localStorage.setItem('JG_MANUAL_TOTAL',manualTotal);
+      }
+    }
+    makeEditable();
+  });
+}
+function makeEditable(){
+  totalPairs().forEach(function(p){
+    if(p.label.dataset.totalLabel39!=='1'){
+      p.label.dataset.totalLabel39='1';
+      editable(p.label,true);
+    }
+    if(p.amount.dataset.totalAmount39!=='1'){
+      p.amount.dataset.totalAmount39='1';
+      editable(p.amount,false);
+    }
+    /* Mabadiliko yaonekane invoice zote mbili */
+    if(manualLabel&&document.activeElement!==p.label&&
+       p.label.textContent.trim()!==manualLabel)
+      p.label.textContent=manualLabel;
+    if(manualTotal&&document.activeElement!==p.amount&&
+       p.amount.textContent.trim()!==manualTotal)
+      p.amount.textContent=manualTotal;
+  });
+}
+setInterval(makeEditable,700);
+document.addEventListener('click',function(e){
+  if((e.target.textContent||'').indexOf('GENERATE')>-1){
+    manualTotal='';
+    localStorage.removeItem('JG_MANUAL_TOTAL');
+    setTimeout(makeEditable,600);
+  }
+},true);
+
+/* ---------- 3. Rudi pale ulipoishia ---------- */
+var userScrolled=false;
+window.addEventListener('touchmove',function(){
+  userScrolled=true;
+},{passive:true});
+var saveT=null;
+window.addEventListener('scroll',function(){
+  clearTimeout(saveT);
+  saveT=setTimeout(function(){
+    localStorage.setItem('JG_SCROLL_Y',window.scrollY);
+  },200);
+},{passive:true});
+window.addEventListener('beforeunload',function(){
+  localStorage.setItem('JG_SCROLL_Y',window.scrollY);
+});
+function restorePlace(){
+  var y=parseInt(localStorage.getItem('JG_SCROLL_Y')||'0');
+  if(y>0&&!userScrolled)window.scrollTo(0,y);
+}
+setTimeout(function(){
+  document.querySelectorAll('button,div,a').forEach(function(el){
+    if((el.textContent||'').trim()
+        .indexOf('RESTORE ORDER YANGU')>-1&&
+       el.children.length<3){
+      try{el.click();}catch(e){}
+      el.style.display='none';
+    }
+  });
+  setTimeout(restorePlace,400);
+  setTimeout(restorePlace,1200);
+  setTimeout(applyHide,500);
+},900);
+})();
 </script></body>
 </html>

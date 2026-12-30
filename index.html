@@ -12199,5 +12199,74 @@ function arrange(){
 arrange();
 setInterval(arrange,700);
 })();
+</script><script>
+/* ===== FIX 44: INVOICE YOTE FONT YA KAWAIDA, CLEAR ===== */
+(function(){
+var style=document.createElement('style');
+style.textContent=
+/* Kila kitu ndani ya invoice: juu, table, bank, chini */
+'.invoice44,.invoice44 *{'+
+'font-family:Calibri,Arial,Helvetica,sans-serif !important;'+
+'font-style:normal !important;'+
+'letter-spacing:0 !important;'+
+'color:#000 !important;'+
+'text-shadow:none !important;'+
+'-webkit-text-stroke:0 !important;'+
+'opacity:1 !important;'+
+'}'+
+'.invoice44 td,.invoice44 th{font-size:13px !important;}'+
+/* Namba kulia kama Excel */
+'.invoice44 .num44{'+
+'text-align:right !important;'+
+'font-variant-numeric:tabular-nums !important;'+
+'font-weight:600 !important;'+
+'padding-right:8px !important;'+
+'white-space:nowrap !important;'+
+'}'+
+/* GRAND TOTAL ikolee zaidi */
+'.invoice44 .grand44 td{'+
+'font-weight:700 !important;'+
+'font-size:14px !important;'+
+'}'+
+'[contenteditable="true"]{outline:none !important;}'+
+'@media print{'+
+'.invoice44,.invoice44 *{color:#000 !important;'+
+'-webkit-print-color-adjust:exact;print-color-adjust:exact;}'+
+'[contenteditable="true"]{outline:none !important;}'+
+'}';
+document.head.appendChild(style);
+
+function mark(){
+  /* Tafuta invoice nzima: yenye Proforma na BANK DETAILS,
+     isiyo na input za order */
+  var cands=[];
+  document.querySelectorAll('div,section').forEach(function(el){
+    var t=(el.textContent||'').toUpperCase();
+    if(t.indexOf('PROFORMA INVOICE')>-1&&
+       t.indexOf('BANK DETAILS')>-1&&
+       !el.querySelector('input,select,textarea,button'))
+      cands.push(el);
+  });
+  cands.sort(function(a,b){
+    return a.textContent.length-b.textContent.length;
+  });
+  cands.slice(0,4).forEach(function(el){
+    el.classList.add('invoice44');
+  });
+  document.querySelectorAll('.invoice44 td')
+  .forEach(function(td){
+    if(/^-?[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim()))
+      td.classList.add('num44');
+    var tr=td.parentElement;
+    if(tr&&(tr.textContent||'').toUpperCase()
+        .indexOf('GRAND TOTAL')>-1)
+      tr.classList.add('grand44');
+  });
+  document.querySelectorAll('[contenteditable="true"]')
+  .forEach(function(el){el.style.outline='none';});
+}
+mark();
+setInterval(mark,700);
+})();
 </script></body>
 </html>

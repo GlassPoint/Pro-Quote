@@ -12354,38 +12354,18 @@ new MutationObserver(cleanInvoice).observe(document.body,{
 });
 })();
 </script><script>
-/* ===== FIX 48: GRAND PEKE YAKE, ACCESSORY LOCK, QTY/SQM ===== */
+/* ===== FIX 49: HEADER NDIO UKWELI, FORMAT ZOTE,
+   TOTAL KILA MOJA PEKE YAKE ===== */
 (function(){
+/* 1. Hali ya kuficha isomwe kwenye header, si localStorage */
 function hidden(){
-  return localStorage.getItem('JG_HIDE_GLASS')==='1';
+  var h=document.querySelectorAll('.order-table th')[8];
+  return !!(h&&h.textContent.trim()
+    .toUpperCase().indexOf('REMOVE')===0);
 }
-
-/* 1. ZIMA kumbukumbu moja ya FIX 39 inayounganisha GRAND */
-setInterval(function(){
-  localStorage.removeItem('JG_MANUAL_TOTAL');
-  localStorage.removeItem('JG_MANUAL_TOTAL_LABEL');
-},150);
-
-/* Kila total ikumbuke thamani yake yenyewe tu */
-document.addEventListener('input',function(e){
-  var td=e.target.closest&&e.target.closest('td');
-  if(td&&td.closest('#invoiceGlassRows'))
-    td.dataset.own48=td.textContent;
-},true);
-function restoreOwn(){
-  document.querySelectorAll('#invoiceGlassRows td')
-  .forEach(function(td){
-    if(td.dataset.own48!==undefined&&
-       document.activeElement!==td&&
-       td.textContent!==td.dataset.own48)
-      td.textContent=td.dataset.own48;
-  });
-}
-
-/* 2. LOCK bei zote ukiwa REMOVE: glass, extras,
-      accessory (.accessoryPrice) na bulk */
 function lock(){
   var hide=hidden();
+  localStorage.setItem('JG_HIDE_GLASS',hide?'1':'0');
   document.querySelectorAll(
     '.glass-row .unitPrice,#extraRows .extraPrice,'+
     '.accessoryPrice,#bulkPrice')
@@ -12399,49 +12379,82 @@ function lock(){
   if(eb){eb.disabled=hide;eb.style.opacity=hide?'0.5':'';}
 }
 
-/* 3. Total QTY na SQM kwenye row ya SUBTOTAL ya glass:
-      tenganisha ile colspan=6 kuwa nafasi za QTY na SQM */
-function qtySqm(){
-  var body=document.getElementById('invoiceGlassRows');
-  if(!body)return;
-  var rows=[].slice.call(body.querySelectorAll('tr'));
-  var subIdx=-1;
-  rows.forEach(function(tr,i){
-    if(subIdx===-1&&
-       tr.classList.contains('invoice-summary-row')&&
-       tr.textContent.toUpperCase().indexOf('SUBTOTAL')>-1)
-      subIdx=i;
-  });
-  if(subIdx===-1)return;
-  var totalQty=0,totalSqm=0;
-  rows.slice(0,subIdx).forEach(function(tr){
-    var c=tr.querySelectorAll('td');
-    if(c.length<9)return;
-    var q=parseFloat(c[4].textContent);
-    var s=parseFloat(c[5].textContent);
-    if(!isNaN(q))totalQty+=q;
-    if(!isNaN(s))totalSqm+=s;
-  });
-  var sub=rows[subIdx];
-  if(!sub.dataset.qty48){
-    sub.dataset.qty48='1';
-    var first=sub.querySelector('td[colspan="6"]');
-    if(first){
-      first.colSpan=4;
-      var tdQ=document.createElement('td');
-      tdQ.className='totQty48';
-      var tdS=document.createElement('td');
-      tdS.className='totSqm48';
-      first.after(tdQ);tdQ.after(tdS);
-    }
+/* 2. TOTAL: zuia blur isifike FIX 39,
+      kila cell ikumbuke yake yenyewe */
+document.addEventListener('focusout',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39)){
+    td.dataset.own49=td.textContent;
+    e.stopPropagation();
+    e.stopImmediatePropagation();
   }
-  var qEl=sub.querySelector('.totQty48');
-  var sEl=sub.querySelector('.totSqm48');
-  if(qEl)qEl.textContent=totalQty||'';
-  if(sEl)sEl.textContent=totalSqm?totalSqm.toFixed(3):'';
+},true);
+document.addEventListener('input',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39))
+    td.dataset.own49=td.textContent;
+},true);
+function restoreOwn(){
+  localStorage.removeItem('JG_MANUAL_TOTAL');
+  localStorage.removeItem('JG_MANUAL_TOTAL_LABEL');
+  document.querySelectorAll(
+    '[data-total-label39],[data-total-amount39]')
+  .forEach(function(td){
+    if(td.dataset.own49!==undefined&&
+       document.activeElement!==td&&
+       td.textContent!==td.dataset.own49)
+      td.textContent=td.dataset.own49;
+  });
 }
 
-function run(){lock();qtySqm();restoreOwn();}
+/* 3. QTY/SQM kwenye meza ZOTE za invoice (Format 1 na 2) */
+function gridCol(td){
+  var col=0,el=td;
+  while(el.previousElementSibling){
+    el=el.previousElementSibling;
+    col+=el.colSpan||1;
+  }
+  return col;
+}
+function qtySqm(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var qty=0,sqm=0;
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var cells=[].slice.call(tr.querySelectorAll('td'));
+      if(!cells.length)return;
+      var txt=tr.textContent.toUpperCase();
+      var isSub=txt.indexOf('SUBTOTAL')>-1;
+      if(isSub){
+        cells.forEach(function(td){
+          var c=gridCol(td);
+          if(c===4&&qty>0)td.textContent=qty;
+          if(c===5&&sqm>0)td.textContent=sqm.toFixed(3);
+        });
+        qty=0;sqm=0;
+        return;
+      }
+      if(txt.indexOf('ACCESSORIES')>-1&&cells.length<3){
+        qty=0;sqm=0;return;
+      }
+      if(txt.indexOf('VAT')>-1||
+         txt.indexOf('GRAND')>-1||
+         txt.indexOf('TOTAL PAYABLE')>-1||
+         txt.indexOf('TOTAL PAT')>-1)return;
+      cells.forEach(function(td){
+        var c=gridCol(td);
+        var v=parseFloat(td.textContent);
+        if(isNaN(v))return;
+        if(c===4)qty+=v;
+        if(c===5)sqm+=v;
+      });
+    });
+  });
+}
+
+function run(){lock();restoreOwn();qtySqm();}
 run();
 setInterval(run,400);
 })();

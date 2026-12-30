@@ -12138,5 +12138,66 @@ window.addEventListener('touchmove',function(){
   },ms);
 });
 })();
+</script><script>
+/* ===== FIX 43: INVOICE SAFI KAMA EXCEL ===== */
+(function(){
+var style=document.createElement('style');
+style.textContent=
+/* Font ya kawaida, hakuna mikunjo */
+'.invoice43 td,.invoice43 th{'+
+'font-family:Calibri,Arial,Helvetica,sans-serif !important;'+
+'font-style:normal !important;'+
+'letter-spacing:0 !important;'+
+'color:#000 !important;'+
+'font-size:13px !important;'+
+'}'+
+'.invoice43 th{font-weight:700 !important;'+
+'font-size:12px !important;}'+
+/* Namba kulia, decimal zilingane kama Excel */
+'.num43{'+
+'text-align:right !important;'+
+'font-variant-numeric:tabular-nums !important;'+
+'font-feature-settings:"tnum" !important;'+
+'font-weight:600 !important;'+
+'padding-right:8px !important;'+
+'white-space:nowrap !important;'+
+'}'+
+'.head43{text-align:right !important;'+
+'padding-right:8px !important;}'+
+/* Vidot-dot vya editable vipotee kabisa */
+'[contenteditable="true"]{outline:none !important;}'+
+'@media print{'+
+'.invoice43 td,.invoice43 th{color:#000 !important;'+
+'-webkit-print-color-adjust:exact;print-color-adjust:exact;}'+
+'[contenteditable="true"]{outline:none !important;}'+
+'}';
+document.head.appendChild(style);
+
+function arrange(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    var t=(tb.textContent||'').toUpperCase();
+    if(t.indexOf('DESCRIPTION')>-1&&
+       t.indexOf('UNIT PRICE')>-1&&
+       t.indexOf('AMOUNT')>-1)
+      tb.classList.add('invoice43');
+  });
+  document.querySelectorAll('.invoice43 td')
+  .forEach(function(td){
+    if(/^-?[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim()))
+      td.classList.add('num43');
+  });
+  document.querySelectorAll('.invoice43 th')
+  .forEach(function(th){
+    var t=th.textContent.trim().toUpperCase();
+    if(t.indexOf('UNIT PRICE')===0||t.indexOf('AMOUNT')===0)
+      th.classList.add('head43');
+  });
+  document.querySelectorAll('[contenteditable="true"]')
+  .forEach(function(el){el.style.outline='none';});
+}
+arrange();
+setInterval(arrange,700);
+})();
 </script></body>
 </html>

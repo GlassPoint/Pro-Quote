@@ -12462,5 +12462,134 @@ function run(){lock();restoreOwn();qtySqm();}
 run();
 setInterval(run,250);
 })();
+</script><script>
+/* ===== FIX 51: BADALA YA 45+50 ===== */
+(function(){
+function glassHidden(){
+  var h=document.querySelectorAll('.order-table th')[8];
+  return !!(h&&h.textContent.trim()
+    .toUpperCase().indexOf('REMOVE')===0);
+}
+function accHidden(){
+  var f=false;
+  document.querySelectorAll('.accessory-head > div')
+  .forEach(function(d){
+    if(d.textContent.trim().toUpperCase()==='REMOVE')f=true;
+  });
+  return f;
+}
+function setLock(inp,hide){
+  inp.readOnly=hide;
+  inp.style.pointerEvents=hide?'none':'';
+  inp.style.opacity=hide?'0.5':'1';
+  inp.style.background=hide?'#eee':'#fff';
+}
+function lock(){
+  var g=glassHidden(),a=accHidden();
+  document.querySelectorAll(
+    '.glass-row .unitPrice,#extraRows .extraPrice,#bulkPrice')
+  .forEach(function(i){setLock(i,g);});
+  document.querySelectorAll('.accessoryPrice')
+  .forEach(function(i){setLock(i,a);});
+  var eb=document.getElementById('editBulkBtn');
+  if(eb){eb.disabled=g;eb.style.opacity=g?'0.5':'1';}
+}
+
+/* TOTAL kila moja peke yake */
+document.addEventListener('focusout',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39)){
+    td.dataset.own51=td.textContent;
+    e.stopPropagation();e.stopImmediatePropagation();
+  }
+},true);
+document.addEventListener('input',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39))
+    td.dataset.own51=td.textContent;
+},true);
+function restoreOwn(){
+  localStorage.removeItem('JG_MANUAL_TOTAL');
+  localStorage.removeItem('JG_MANUAL_TOTAL_LABEL');
+  document.querySelectorAll(
+    '[data-total-label39],[data-total-amount39]')
+  .forEach(function(td){
+    if(td.dataset.own51!==undefined&&
+       document.activeElement!==td&&
+       td.textContent!==td.dataset.own51)
+      td.textContent=td.dataset.own51;
+  });
+}
+
+function gridCol(td){
+  var col=0,el=td;
+  while(el.previousElementSibling){
+    el=el.previousElementSibling;
+    col+=el.colSpan||1;
+  }
+  return col;
+}
+function invoice(){
+  var gHide=glassHidden(),aHide=accHidden();
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var qty=0,sqm=0,section='glass';
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var cells=[].slice.call(tr.querySelectorAll('td'));
+      if(!cells.length)return;
+      var txt=tr.textContent.toUpperCase();
+      if(cells.length<3&&txt.indexOf('ACCESSORIES')>-1){
+        section='acc';qty=0;sqm=0;return;
+      }
+      /* CUT OUT/HOLES zisito kee glass ikiwa REMOVE */
+      var isExtra=cells.some(function(td){
+        var v=td.textContent.trim().toUpperCase();
+        return v==='CUT OUT'||v==='HOLES'||v==='HOLE';
+      });
+      if(isExtra){tr.style.display=gHide?'none':'';return;}
+      var hide=(section==='acc')?aHide:gHide;
+      if(txt.indexOf('SUBTOTAL')>-1){
+        cells.forEach(function(td){
+          var c=gridCol(td);
+          if(c===4&&qty>0)td.textContent=qty;
+          if(c===5&&sqm>0)td.textContent=sqm.toFixed(3);
+          /* Futa bei tu, siyo QTY/SQM */
+          if(hide&&(c===6||c===7)&&
+             /^[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim()))
+            td.textContent='';
+        });
+        qty=0;sqm=0;return;
+      }
+      if(txt.indexOf('VAT')>-1||txt.indexOf('GRAND')>-1||
+         txt.indexOf('TOTAL PAYABLE')>-1){
+        if(hide)cells.forEach(function(td){
+          var c=gridCol(td);
+          if((c===6||c===7)&&
+             /^[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim())&&
+             td.dataset.own51===undefined)
+            td.textContent='';
+        });
+        return;
+      }
+      cells.forEach(function(td){
+        var c=gridCol(td);
+        var v=parseFloat(td.textContent);
+        if(!isNaN(v)){
+          if(c===4)qty+=v;
+          if(c===5)sqm+=v;
+        }
+        if(hide&&(c===6||c===7)&&
+           /^[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim()))
+          td.textContent='';
+      });
+    });
+  });
+}
+function run(){lock();restoreOwn();invoice();}
+run();
+setInterval(run,300);
+})();
 </script></body>
 </html>

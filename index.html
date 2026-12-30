@@ -12398,5 +12398,53 @@ function run(){lock();restoreOwn();invoice();}
 run();
 setInterval(run,300);
 })();
+</script><script>
+/* ===== FIX 52: TOTAL PEKE YAKE + EXTRAS ZISIMWEKE ===== */
+(function(){
+var style=document.createElement('style');
+style.textContent=
+'body.hide52 .glass-row .unitPrice,'+
+'body.hide52 #extraRows .extraPrice{'+
+'color:transparent !important;'+
+'caret-color:transparent !important;}';
+document.head.appendChild(style);
+
+function sync(){
+  var h=document.querySelectorAll('.order-table th')[8];
+  var hide=!!(h&&h.textContent.trim()
+    .toUpperCase().indexOf('REMOVE')===0);
+  document.body.classList.toggle('hide52',hide);
+}
+
+/* Zuia blur isifike FIX 39 kabisa */
+document.addEventListener('blur',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39)){
+    td.dataset.own52=td.textContent;
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  }
+},true);
+document.addEventListener('input',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&(td.dataset.totalLabel39||td.dataset.totalAmount39))
+    td.dataset.own52=td.textContent;
+},true);
+function restore(){
+  localStorage.removeItem('JG_MANUAL_TOTAL');
+  localStorage.removeItem('JG_MANUAL_TOTAL_LABEL');
+  document.querySelectorAll(
+    '[data-total-label39],[data-total-amount39]')
+  .forEach(function(td){
+    if(td.dataset.own52!==undefined&&
+       document.activeElement!==td&&
+       td.textContent!==td.dataset.own52)
+      td.textContent=td.dataset.own52;
+  });
+}
+function run(){sync();restore();}
+run();
+setInterval(run,250);
+})();
 </script></body>
 </html>

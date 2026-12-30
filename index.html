@@ -12489,5 +12489,145 @@ function run(){lockPrices();independentTotals();fillQtySqm();}
 run();
 setInterval(run,500);
 })();
+</script><script>
+/* ===== FIX 47: ACCESSORY LOCK, QTY/SQM SAHIHI,
+   GRAND KILA MOJA PEKE YAKE KABISA ===== */
+(function(){
+function hidden(){
+  return localStorage.getItem('JG_HIDE_GLASS')==='1';
+}
+
+/* --- 2: Accessory price nayo grey, isieditike --- */
+function lockAccessory(){
+  var hide=hidden();
+  document.querySelectorAll('div,section').forEach(function(sec){
+    var t=(sec.textContent||'').toUpperCase();
+    if(t.indexOf('ACCESSORIES')===-1)return;
+    if(t.indexOf('ADD ACCESSORY')===-1)return;
+    if(sec.querySelectorAll('input').length>40)return;
+    sec.querySelectorAll('input').forEach(function(inp){
+      var c=(inp.className+' '+inp.id).toLowerCase();
+      var isPrice=c.indexOf('price')>-1||
+                  c.indexOf('amount')>-1;
+      /* Au input ya mwisho kwenye row yake */
+      var row=inp.parentElement;
+      if(row){
+        var ins=row.querySelectorAll(':scope > input');
+        if(ins.length>=2&&ins[ins.length-1]===inp&&
+           inp.value!==inp.closest('div')?.querySelector('input')?.value)
+          isPrice=true;
+      }
+      if(isPrice&&c.indexOf('desc')===-1&&
+         c.indexOf('qty')===-1){
+        inp.readOnly=hide;
+        inp.style.pointerEvents=hide?'none':'';
+        inp.style.opacity=hide?'0.5':'';
+        inp.style.background=hide?'#eee':'';
+      }
+    });
+  });
+}
+
+/* --- 4: Kata muunganiko wa GRAND mbili kabisa --- */
+document.addEventListener('input',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(td&&td.dataset.free47){
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+  }
+},true);
+
+function freeTotals(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var rows=tb.querySelectorAll('tr');
+    rows.forEach(function(tr,i){
+      var txt=(tr.textContent||'').toUpperCase();
+      /* Row mbili za mwisho za total, hata ukiziedit jina */
+      var isTotal=txt.indexOf('GRAND')>-1||
+                  txt.indexOf('TOTAL PAYABLE')>-1||
+                  i>=rows.length-2&&
+                  txt.indexOf('SUBTOTAL')===-1&&
+                  txt.indexOf('VAT')===-1;
+      if(!isTotal)return;
+      tr.querySelectorAll('td').forEach(function(td){
+        if(td.dataset.free47)return;
+        /* Clone inaondoa listener za zamani zilizoiunganisha */
+        var clone=td.cloneNode(true);
+        clone.dataset.free47='1';
+        clone.contentEditable='true';
+        clone.style.outline='none';
+        td.replaceWith(clone);
+      });
+    });
+  });
+}
+
+/* --- 3: Total QTY/SQM, bila kujijumlisha --- */
+function gridCol(td){
+  var col=0,el=td;
+  while(el.previousElementSibling){
+    el=el.previousElementSibling;
+    col+=el.colSpan||1;
+  }
+  return col;
+}
+function fillQtySqm(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var qtyCol=-1,sqmCol=-1;
+    tb.querySelectorAll('th').forEach(function(th){
+      var h=th.textContent.trim().toUpperCase();
+      if(h==='QTY')qtyCol=gridCol(th);
+      if(h==='SQM')sqmCol=gridCol(th);
+    });
+    if(qtyCol===-1)return;
+    var totalQty=0,totalSqm=0,hasSqm=false,footer=null;
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(!cells.length)return;
+      var txt=(tr.textContent||'').toUpperCase();
+      if(txt.indexOf('SUBTOTAL')>-1||
+         txt.indexOf('VAT')>-1||
+         txt.indexOf('GRAND')>-1||
+         txt.indexOf('TOTAL PAYABLE')>-1)return;
+      /* Row tupu kabla ya SUBTOTAL ndiyo footer */
+      var desc='';
+      cells.forEach(function(td){
+        if(gridCol(td)===1)desc=td.textContent.trim();
+      });
+      if(!desc){footer=tr;return;}
+      cells.forEach(function(td){
+        var c=gridCol(td);
+        if(c===qtyCol){
+          var q=parseFloat(td.textContent);
+          if(!isNaN(q))totalQty+=q;
+        }
+        if(c===sqmCol){
+          var s=parseFloat(td.textContent);
+          if(!isNaN(s)){totalSqm+=s;hasSqm=true;}
+        }
+      });
+    });
+    if(footer){
+      footer.querySelectorAll('td').forEach(function(td){
+        var c=gridCol(td);
+        if(c===qtyCol&&totalQty>0)
+          td.textContent=totalQty;
+        if(c===sqmCol&&hasSqm)
+          td.textContent=totalSqm.toFixed(3);
+      });
+    }
+  });
+}
+
+function run(){lockAccessory();freeTotals();fillQtySqm();}
+run();
+setInterval(run,500);
+})();
 </script></body>
 </html>

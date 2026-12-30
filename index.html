@@ -12353,5 +12353,141 @@ new MutationObserver(cleanInvoice).observe(document.body,{
   childList:true,subtree:true
 });
 })();
+</script><script>
+/* ===== FIX 46: BEI IRUDI, LOCK UKIFICHWA,
+   TOTAL KILA MOJA PEKE YAKE, QTY/SQM ZIONekane ===== */
+(function(){
+function hidden(){
+  return localStorage.getItem('JG_HIDE_GLASS')==='1';
+}
+var wasHidden=hidden();
+
+/* --- 1+2: Lock bei ukiwa REMOVE, fungua ukirudisha --- */
+function lockPrices(){
+  var hide=hidden();
+  var sels='.glass-row .unitPrice,#extraRows .extraPrice,'+
+    'input[placeholder*="bulk" i],input[id*="bulk" i],'+
+    'input[class*="bulk" i]';
+  document.querySelectorAll(sels).forEach(function(inp){
+    inp.readOnly=hide;
+    inp.style.pointerEvents=hide?'none':'';
+    inp.style.opacity=hide?'0.5':'';
+    inp.style.background=hide?'#eee':'';
+    /* Hifadhi bei halisi kabla haijafutwa */
+    if(!hide&&inp.value&&parseFloat(
+        String(inp.value).replace(/,/g,''))>0)
+      inp.dataset.realPrice46=inp.value;
+  });
+  /* Vitufe vya kuedit bei navyo vifungwe */
+  document.querySelectorAll('button').forEach(function(b){
+    var t=b.textContent.trim().toUpperCase();
+    if(t.indexOf('BULK')>-1||t.indexOf('EDIT PRICE')>-1){
+      b.disabled=hide;
+      b.style.opacity=hide?'0.5':'';
+    }
+  });
+  /* Ukirudisha UNIT PRICE: rudisha bei zote mara moja */
+  if(wasHidden&&!hide){
+    document.querySelectorAll(
+      '.glass-row .unitPrice,#extraRows .extraPrice')
+    .forEach(function(inp){
+      if((!inp.value||parseFloat(
+          String(inp.value).replace(/,/g,''))===0)&&
+         inp.dataset.realPrice46)
+        inp.value=inp.dataset.realPrice46;
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    if(typeof calculateOrderTotals==='function')
+      calculateOrderTotals();
+  }
+  wasHidden=hide;
+}
+
+/* --- 3: GRAND TOTAL / TOTAL PAYABLE kila moja peke yake --- */
+var manual46={};
+document.addEventListener('input',function(e){
+  var td=e.target.closest&&e.target.closest('td');
+  if(!td||!td.dataset.key46)return;
+  manual46[td.dataset.key46]=td.textContent;
+},true);
+
+function independentTotals(){
+  document.querySelectorAll('table').forEach(function(tb,ti){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    tb.querySelectorAll('tr').forEach(function(tr,ri){
+      var txt=(tr.textContent||'').toUpperCase();
+      if(txt.indexOf('GRAND TOTAL')===-1&&
+         txt.indexOf('TOTAL PAYABLE')===-1)return;
+      tr.querySelectorAll('td').forEach(function(td,ci){
+        if(!td.dataset.key46)
+          td.dataset.key46='t'+ti+'r'+ri+'c'+ci;
+        td.contentEditable='true';
+        td.style.outline='none';
+        /* Rudisha thamani yake yenyewe tu,
+           siyo ya total nyingine */
+        var mine=manual46[td.dataset.key46];
+        if(mine!==undefined&&
+           document.activeElement!==td&&
+           td.textContent!==mine)
+          td.textContent=mine;
+      });
+    });
+  });
+}
+
+/* --- 5: Total QTY na SQM zionekane hata bei empty --- */
+function fillQtySqm(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var qtyCol=-1,sqmCol=-1;
+    tb.querySelectorAll('th').forEach(function(th,i){
+      var h=th.textContent.trim().toUpperCase();
+      if(h==='QTY')qtyCol=i;
+      if(h==='SQM')sqmCol=i;
+    });
+    if(qtyCol===-1)return;
+    var totalQty=0,totalSqm=0,hasSqm=false;
+    var footerRow=null;
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(!cells.length)return;
+      var txt=(tr.textContent||'').toUpperCase();
+      if(txt.indexOf('SUBTOTAL')>-1&&!footerRow){
+        footerRow=tr.previousElementSibling;
+        return;
+      }
+      if(txt.indexOf('SUBTOTAL')>-1||
+         txt.indexOf('GRAND TOTAL')>-1||
+         txt.indexOf('TOTAL PAYABLE')>-1||
+         txt.indexOf('VAT')>-1||
+         txt.indexOf('DISCOUNT')>-1)return;
+      if(cells[qtyCol]){
+        var q=parseFloat(cells[qtyCol].textContent);
+        if(!isNaN(q))totalQty+=q;
+      }
+      if(sqmCol>-1&&cells[sqmCol]){
+        var s=parseFloat(cells[sqmCol].textContent);
+        if(!isNaN(s)){totalSqm+=s;hasSqm=true;}
+      }
+    });
+    if(footerRow){
+      var fc=footerRow.querySelectorAll('td');
+      if(fc[qtyCol]&&totalQty>0)
+        fc[qtyCol].textContent=totalQty;
+      if(sqmCol>-1&&fc[sqmCol]&&hasSqm)
+        fc[sqmCol].textContent=totalSqm.toFixed(3);
+    }
+  });
+}
+
+function run(){lockPrices();independentTotals();fillQtySqm();}
+run();
+setInterval(run,500);
+})();
 </script></body>
 </html>

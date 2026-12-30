@@ -12047,5 +12047,96 @@ window.addEventListener('click',function(e){
   }
 },true);
 })();
+</script><script>
+/* ===== FIX 42: EXTRAS ZITULIE, RESTORE BILA UJUMBE ===== */
+(function(){
+function hidden(){
+  return localStorage.getItem('JG_HIDE_GLASS')==='1';
+}
+var valDesc=Object.getOwnPropertyDescriptor(
+  HTMLInputElement.prototype,'value');
+
+/* 1. Ujumbe wa Rudisha order usitokee, jibu ni OK yenyewe */
+var _confirm=window.confirm;
+window.confirm=function(msg){
+  if(String(msg).indexOf('Rudisha order')>-1)return true;
+  return _confirm.call(window,msg);
+};
+
+/* 2. CUT OUT/HOLES: script za zamani zione bei ipo,
+      kwa hiyo zisijaze tena. Box libaki empty machoni. */
+function guardExtra(row){
+  var price=row.querySelector('.extraPrice');
+  if(!price||price.dataset.guard42==='1')return;
+  price.dataset.guard42='1';
+  var type=row.children[0]?row.children[0].value:'CUT OUT';
+  Object.defineProperty(price,'value',{
+    configurable:true,
+    get:function(){
+      var real=valDesc.get.call(price);
+      if(hidden()&&!real)
+        return price.dataset.hideValue||
+          (type==='HOLES'?'2600':'7800');
+      return real;
+    },
+    set:function(v){
+      var val=String(v==null?'':v).trim();
+      if(hidden()&&val!==''&&
+         document.activeElement!==price&&
+         !window.__allowPriceRestore){
+        price.dataset.hideValue=val;
+        return;
+      }
+      valDesc.set.call(price,v);
+    }
+  });
+}
+function install(){
+  document.querySelectorAll('#extraRows .extra-row')
+  .forEach(guardExtra);
+}
+install();
+setInterval(install,600);
+
+/* 3. Zikiwa zimefichwa, amount na total zisionyeshe
+      bei za CUT OUT/HOLES */
+if(typeof calculateTotals==='function'&&
+   !window.__calc42){
+  window.__calc42=true;
+  var _calc=window.calculateTotals;
+  window.calculateTotals=function(){
+    _calc.apply(this,arguments);
+    if(!hidden())return;
+    document.querySelectorAll('#extraRows .extra-row')
+    .forEach(function(row){
+      row.querySelectorAll('span,div,td').forEach(function(el){
+        if(/^[0-9,]+\.[0-9]{2}$/.test(el.textContent.trim()))
+          el.textContent='';
+      });
+    });
+    ['orderSubtotal','orderDiscount','orderGrandTotal']
+    .forEach(function(id){
+      var el=document.getElementById(id);
+      if(el)el.textContent='0.00';
+    });
+    var vat=document.getElementById('orderVatLabel');
+    if(vat&&vat.nextElementSibling)
+      vat.nextElementSibling.textContent='0.00';
+  };
+  calculateTotals();
+}
+
+/* 4. Rudi pale ulipoishia, bila kusubiri ujumbe */
+var userScrolled=false;
+window.addEventListener('touchmove',function(){
+  userScrolled=true;
+},{passive:true});
+[600,1400,2200].forEach(function(ms){
+  setTimeout(function(){
+    var y=parseInt(localStorage.getItem('JG_SCROLL_Y')||'0');
+    if(y>0&&!userScrolled)window.scrollTo(0,y);
+  },ms);
+});
+})();
 </script></body>
 </html>

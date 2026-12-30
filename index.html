@@ -11980,5 +11980,72 @@ new MutationObserver(hidePin).observe(document.body,{
 });
 setInterval(hidePin,1000);
 })();
+</script><script>
+/* ===== FIX 41: BEI ZIKIFICHWA ZIBAKI EMPTY ===== */
+(function(){
+function hidden(){
+  return localStorage.getItem('JG_HIDE_GLASS')==='1';
+}
+var valDesc=Object.getOwnPropertyDescriptor(
+  HTMLInputElement.prototype,'value');
+
+function guard(el){
+  if(!el||el.dataset.guard41==='1')return;
+  el.dataset.guard41='1';
+  Object.defineProperty(el,'value',{
+    configurable:true,
+    get:function(){return valDesc.get.call(el);},
+    set:function(v){
+      var val=String(v==null?'':v).trim();
+      /* Zimefichwa: script ikijaribu kurudisha bei, ikatae.
+         Wewe ukiandika mwenyewe kwenye box, inakubali. */
+      if(hidden()&&val!==''&&
+         document.activeElement!==el&&
+         !window.__allowPriceRestore){
+        if(!el.dataset.hideValue)el.dataset.hideValue=val;
+        return;
+      }
+      valDesc.set.call(el,v);
+    }
+  });
+}
+function enforce(){
+  document.querySelectorAll(
+    '.glass-row .unitPrice,#extraRows .extraPrice')
+  .forEach(guard);
+
+  if(!hidden())return;
+  /* Ficha tena kama kuna iliyopenya */
+  document.querySelectorAll(
+    '.glass-row .unitPrice,#extraRows .extraPrice')
+  .forEach(function(el){
+    if(valDesc.get.call(el)){
+      el.dataset.hideValue=valDesc.get.call(el);
+      valDesc.set.call(el,'');
+    }
+  });
+  var h=document.querySelectorAll('.order-table th')[8];
+  if(h&&h.textContent.trim()!=='REMOVE'){
+    h.dataset.allowChange=Date.now();
+    h.textContent='REMOVE';
+    h.style.color='#ff5252';
+  }
+  if(typeof calculateTotals==='function')calculateTotals();
+}
+enforce();
+setInterval(enforce,300);
+
+/* Ukibonyeza kurudisha bei, ruhusu zirudi */
+window.addEventListener('click',function(e){
+  var th=e.target.closest?e.target.closest('.order-table th'):null;
+  var h=document.querySelectorAll('.order-table th')[8];
+  if(th&&th===h&&hidden()){
+    window.__allowPriceRestore=true;
+    setTimeout(function(){
+      window.__allowPriceRestore=false;
+    },800);
+  }
+},true);
+})();
 </script></body>
 </html>

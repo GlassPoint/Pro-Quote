@@ -12528,5 +12528,237 @@ function run(){screen();invoice();}
 run();
 setInterval(run,300);
 })();
+</script><script>
+/* ===== FIX 54: INVOICE ITULIE, HAKUNA SHAKE TENA ===== */
+(function(){
+/* 1. Zuia kuandika text ileile tena */
+var desc=Object.getOwnPropertyDescriptor(
+  Node.prototype,'textContent');
+if(desc&&desc.set&&desc.get){
+  Object.defineProperty(Node.prototype,'textContent',{
+    configurable:true,
+    enumerable:desc.enumerable,
+    get:desc.get,
+    set:function(v){
+      if(desc.get.call(this)===String(v))return;
+      desc.set.call(this,v);
+    }
+  });
+}
+/* 2. Zuia kuandika innerHTML ileile tena */
+var hdesc=Object.getOwnPropertyDescriptor(
+  Element.prototype,'innerHTML');
+if(hdesc&&hdesc.set&&hdesc.get){
+  Object.defineProperty(Element.prototype,'innerHTML',{
+    configurable:true,
+    enumerable:hdesc.enumerable,
+    get:hdesc.get,
+    set:function(v){
+      if(hdesc.get.call(this)===String(v))return;
+      hdesc.set.call(this,v);
+    }
+  });
+}
+/* 3. Table isicheze upana ukiandika */
+var style=document.createElement('style');
+style.textContent=
+'#invoicePaper table{table-layout:fixed !important;}'+
+'#invoicePaper td,#invoicePaper th{'+
+'overflow:hidden !important;'+
+'word-break:break-word !important;}'+
+'#invoicePaper [contenteditable]{'+
+'outline:none !important;'+
+'caret-color:#000 !important;}';
+document.head.appendChild(style);
+})();
+</script><script>
+/* ===== FIX 55: ROWS STANDARD + PRINT BLACK & WHITE ===== */
+(function(){
+var style=document.createElement('style');
+style.textContent=
+'#invoicePaper table{'+
+'table-layout:fixed !important;width:100% !important;}'+
+'#invoicePaper td,#invoicePaper th{'+
+'padding:3px 5px !important;'+
+'font-size:11px !important;'+
+'line-height:1.25 !important;'+
+'height:auto !important;min-height:0 !important;'+
+'vertical-align:middle !important;'+
+'white-space:nowrap !important;}'+
+'#invoicePaper td:nth-child(1),'+
+'#invoicePaper th:nth-child(1){width:5% !important;}'+
+'#invoicePaper td:nth-child(2),'+
+'#invoicePaper th:nth-child(2){width:28% !important;'+
+'white-space:normal !important;}'+
+'#invoicePaper td:nth-child(3),'+
+'#invoicePaper th:nth-child(3){width:8% !important;}'+
+'#invoicePaper td:nth-child(4),'+
+'#invoicePaper th:nth-child(4){width:8% !important;}'+
+'#invoicePaper td:nth-child(5),'+
+'#invoicePaper th:nth-child(5){width:6% !important;}'+
+'#invoicePaper td:nth-child(6),'+
+'#invoicePaper th:nth-child(6){width:8% !important;}'+
+'#invoicePaper td:nth-child(7),'+
+'#invoicePaper th:nth-child(7){width:13% !important;}'+
+'#invoicePaper td:nth-child(8),'+
+'#invoicePaper th:nth-child(8){width:13% !important;}'+
+'#invoicePaper td:nth-child(9),'+
+'#invoicePaper th:nth-child(9){width:11% !important;}'+
+'@media print{'+
+'@page{size:A4;margin:10mm;}'+
+'html,body{background:#fff !important;}'+
+'#invoicePaper{padding:0 !important;margin:0 !important;'+
+'width:100% !important;'+
+'filter:grayscale(100%) !important;}'+
+'#invoicePaper *{color:#000 !important;'+
+'background:#fff !important;'+
+'border-color:#000 !important;'+
+'box-shadow:none !important;'+
+'-webkit-print-color-adjust:exact;'+
+'print-color-adjust:exact;}}';
+document.head.appendChild(style);
+})();
+</script><script>
+/* ===== FIX 56: VAT YA ACCESSORY ITOLEWE ===== */
+(function(){
+var manualSig='';
+function num(t){
+  var v=parseFloat(String(t).replace(/,/g,''));
+  return isNaN(v)?null:v;
+}
+function fmt(v){
+  return v.toLocaleString('en-US',{
+    minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function find(){
+  var grand=null,accSub=null,accVat=0,totalCell=null;
+  var seenGrand=false;
+  document.querySelectorAll('#invoicePaper table')
+  .forEach(function(tb){
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var label='',amt=null,amtCell=null;
+      tr.querySelectorAll('td').forEach(function(td){
+        var t=td.textContent.trim().toUpperCase();
+        if(t==='GRAND TOTAL')label='GRAND';
+        if(t==='SUBTOTAL')label='SUB';
+        if(t.indexOf('VAT')===0)label='VAT';
+        if(t.indexOf('TOTAL PAYABLE')===0)label='TOTAL';
+        var v=num(td.textContent.trim());
+        if(v!==null&&/^[0-9,]+(\.[0-9]+)?$/
+            .test(td.textContent.trim())){
+          amt=v;amtCell=td;
+        }
+      });
+      if(label==='GRAND'&&amt!==null){
+        grand=amt;seenGrand=true;
+      }
+      if(seenGrand&&label==='SUB'&&amt!==null)accSub=amt;
+      if(seenGrand&&label==='VAT'&&amt!==null&&
+         tr.style.display!=='none')accVat=amt;
+      if(label==='TOTAL'&&amtCell)totalCell=amtCell;
+    });
+  });
+  return {grand:grand,accSub:accSub,accVat:accVat,cell:totalCell};
+}
+document.addEventListener('input',function(e){
+  var f=find();
+  if(f.cell&&e.target===f.cell)
+    manualSig=f.grand+'|'+f.accSub+'|'+f.accVat;
+},true);
+function run(){
+  var f=find();
+  if(f.grand===null||f.accSub===null||!f.cell)return;
+  if(document.activeElement===f.cell)return;
+  var sig=f.grand+'|'+f.accSub+'|'+f.accVat;
+  if(manualSig===sig)return;
+  var want=fmt(f.grand+f.accSub-f.accVat);
+  if(f.cell.textContent.trim()!==want)
+    f.cell.textContent=want;
+}
+run();
+setInterval(run,300);
+})();
+</script><script>
+/* ===== FIX 57: PRINT BILA HEADER YA BROWSER ===== */
+(function(){
+document.title='';
+var style=document.createElement('style');
+style.textContent=
+'@media print{'+
+'@page{size:A4;margin:0 !important;}'+
+'html,body{margin:0 !important;padding:0 !important;}'+
+'#invoicePaper{margin:10mm !important;'+
+'width:auto !important;}}';
+document.head.appendChild(style);
+window.addEventListener('beforeprint',function(){
+  document.title='';
+});
+})();
+</script><script>
+/* ===== FIX 56: VAT IJUMLISHWE, DISCOUNT ITOLEWE ===== */
+(function(){
+var manualSig='';
+function num(t){
+  var v=parseFloat(String(t).replace(/,/g,''));
+  return isNaN(v)?null:v;
+}
+function fmt(v){
+  return v.toLocaleString('en-US',{
+    minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function find(){
+  var grand=null,accSub=null,accVat=0,accDisc=0,totalCell=null;
+  var seenGrand=false;
+  document.querySelectorAll('#invoicePaper table')
+  .forEach(function(tb){
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var label='',amt=null,amtCell=null;
+      tr.querySelectorAll('td').forEach(function(td){
+        var t=td.textContent.trim().toUpperCase()
+          .replace(/\s+/g,' ');
+        if(t==='GRAND TOTAL')label='GRAND';
+        if(t==='SUBTOTAL')label='SUB';
+        if(t.indexOf('VAT')===0)label='VAT';
+        if(t.indexOf('DISCOUNT')===0)label='DISC';
+        if(t.indexOf('TOTAL PAYABLE')===0)label='TOTAL';
+        var v=num(td.textContent.trim());
+        if(v!==null&&/^[0-9,]+(\.[0-9]+)?$/
+            .test(td.textContent.trim())){
+          amt=v;amtCell=td;
+        }
+      });
+      if(label==='GRAND'&&amt!==null){
+        grand=amt;seenGrand=true;
+      }
+      if(seenGrand&&label==='SUB'&&amt!==null)accSub=amt;
+      if(seenGrand&&label==='VAT'&&amt!==null&&
+         tr.style.display!=='none')accVat=amt;
+      if(seenGrand&&label==='DISC'&&amt!==null&&
+         tr.style.display!=='none')accDisc=amt;
+      if(label==='TOTAL'&&amtCell)totalCell=amtCell;
+    });
+  });
+  return {grand:grand,accSub:accSub,accVat:accVat,
+          accDisc:accDisc,cell:totalCell};
+}
+function sig(f){
+  return f.grand+'|'+f.accSub+'|'+f.accVat+'|'+f.accDisc;
+}
+document.addEventListener('input',function(e){
+  var f=find();
+  if(f.cell&&e.target===f.cell)manualSig=sig(f);
+},true);
+function run(){
+  var f=find();
+  if(f.grand===null||f.accSub===null||!f.cell)return;
+  if(document.activeElement===f.cell)return;
+  if(manualSig===sig(f))return;
+  var want=fmt(f.grand+f.accSub+f.accVat-f.accDisc);
+  if(f.cell.textContent.trim()!==want)
+    f.cell.textContent=want;
+}
+run();
+setInterval(run,300);
+})();
 </script></body>
 </html>

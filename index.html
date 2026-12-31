@@ -12446,5 +12446,87 @@ function run(){sync();restore();}
 run();
 setInterval(run,250);
 })();
+</script><script>
+/* ===== FIX 53: VAT (18%) + IKIFIKA 0 IJIFICHE ===== */
+(function(){
+function vatPercent(){
+  var cp=document.getElementById('cpVAT');
+  if(cp&&cp.value!==''&&!isNaN(parseFloat(cp.value)))
+    return parseFloat(cp.value);
+  for(var i=0;i<localStorage.length;i++){
+    try{
+      var v=JSON.parse(localStorage.getItem(localStorage.key(i)));
+      if(v&&typeof v==='object'){
+        for(var k in v){
+          if(k.toLowerCase().indexOf('vat')>-1&&
+             !isNaN(parseFloat(v[k])))
+            return parseFloat(v[k]);
+        }
+      }
+    }catch(e){}
+  }
+  return 18;
+}
+function fmt(p){
+  return 'VAT ('+(Math.round(p*100)/100)+'%)';
+}
+function rowOf(el){
+  return el?(el.closest('tr')||el.parentElement):null;
+}
+function screen(){
+  var p=vatPercent(),hide=(p===0);
+  var gl=document.getElementById('orderVatLabel');
+  if(gl){
+    if(gl.textContent.trim().toUpperCase().indexOf('VAT')===0)
+      gl.textContent=fmt(p);
+    var r=rowOf(gl); if(r)r.style.display=hide?'none':'';
+  }
+  var av=document.getElementById('accessoryVAT');
+  if(av){
+    var r2=rowOf(av);
+    if(r2){
+      r2.querySelectorAll('*').forEach(function(el){
+        if(el.children.length===0&&
+           el.textContent.trim().toUpperCase().indexOf('VAT')===0)
+          el.textContent=fmt(p);
+      });
+      r2.style.display=hide?'none':'';
+    }
+  }
+}
+function invoice(){
+  document.querySelectorAll('table').forEach(function(tb){
+    if(tb.classList.contains('order-table'))return;
+    if((tb.textContent||'').toUpperCase()
+        .indexOf('DESCRIPTION')===-1)return;
+    var sub=0;
+    tb.querySelectorAll('tr').forEach(function(tr){
+      var cells=tr.querySelectorAll('td');
+      if(!cells.length)return;
+      var label='',amt=null;
+      cells.forEach(function(td){
+        var t=td.textContent.trim().toUpperCase();
+        if(t==='SUBTOTAL')label='SUB';
+        if(t.indexOf('VAT')===0)label='VAT';
+        if(/^[0-9,]+(\.[0-9]+)?$/.test(td.textContent.trim()))
+          amt=parseFloat(td.textContent.replace(/,/g,''));
+      });
+      if(label==='SUB'&&amt!==null)sub=amt;
+      if(label==='VAT'){
+        if(!amt){tr.style.display='none';return;}
+        tr.style.display='';
+        var p=sub>0?Math.round(amt/sub*10000)/100:vatPercent();
+        cells.forEach(function(td){
+          if(td.textContent.trim().toUpperCase().indexOf('VAT')===0)
+            td.textContent=fmt(p);
+        });
+      }
+    });
+  });
+}
+function run(){screen();invoice();}
+run();
+setInterval(run,300);
+})();
 </script></body>
 </html>
